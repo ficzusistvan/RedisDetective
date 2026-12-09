@@ -2,6 +2,7 @@ import type { KeyPatternStats, RedisSnapshot } from '@redis-detective/core';
 
 import type { HealthFinding } from './health-check-report.js';
 import {
+  finishSentence,
   formatBytes,
   formatCount,
   formatDuration,
@@ -165,7 +166,7 @@ function deriveTtlFindings(snapshot: RedisSnapshot): readonly HealthFinding[] {
       findings.push({
         kind: 'no-ttl-coverage',
         title: `${pattern.pattern} never expires`,
-        detail: `None of the ${formatCount(pattern.sampledKeyCount, false)} sampled keys under ${pattern.pattern} carry a TTL, covering ${formatCount(pattern.estimatedKeyCount, isEstimate)} keys and ${describeSize(pattern)}. If this data is meant to be a cache, nothing is reclaiming it.`,
+        detail: `${finishSentence(`None of the ${formatCount(pattern.sampledKeyCount, false)} sampled keys under ${pattern.pattern} carry a TTL, covering ${formatCount(pattern.estimatedKeyCount, isEstimate)} keys and ${describeSize(pattern)}`)} If this data is meant to be a cache, nothing is reclaiming it.`,
         evidenceStrength: patternStrength(snapshot, pattern),
         recommendedAction: `Check the write path for ${pattern.pattern}: a SET without EX, or an EXPIRE that is no longer called, grows memory indefinitely.`,
       });

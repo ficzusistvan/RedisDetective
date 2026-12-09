@@ -1,4 +1,6 @@
 export type {
+  KeyProbeRequest,
+  KeyProbeResult,
   MemoryUsageRequest,
   RedisCommandClient,
   ScanRequest,
@@ -30,7 +32,11 @@ export {
   isHighCardinalitySegment,
 } from './infer-key-pattern.js';
 
-export { DEFAULT_SCAN_KEY_SAMPLE_DEPS, scanKeySample } from './scan-key-sample.js';
+export {
+  DEFAULT_SCAN_KEY_SAMPLE_DEPS,
+  SCAN_PROBE_BATCH_CAP,
+  scanKeySample,
+} from './scan-key-sample.js';
 export type { ScanKeySampleDeps, ScanKeySampleResult } from './scan-key-sample.js';
 
 export { aggregateKeyPatterns } from './aggregate-key-patterns.js';

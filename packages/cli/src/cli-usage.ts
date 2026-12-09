@@ -8,7 +8,91 @@ export const CLI_NAME = 'redis-detective';
 
 export const CLI_VERSION = readCliVersion();
 
+const HELP_POINTER = 'Deprecated alerting flags: see --help-all (removal planned for 0.8 / 1.0)\n';
+
 export const HELP_TEXT = `${CLI_NAME} — Redis Memory Health Check
+
+Read-only. No signup required. Samples your instance and reports what is using memory.
+Pass --snapshots to save each sample and, on later runs, name the pattern responsible
+for growth. Pass --repo to list commits in that window (candidates, not causes).
+
+Usage
+  ${CLI_NAME} --url redis://localhost:6379
+  ${CLI_NAME} --url redis://localhost:6379 --summary
+  ${CLI_NAME} --url redis://localhost:6379 --json > report.json
+  ${CLI_NAME} --url redis://localhost:6379 --snapshots ./snaps
+  ${CLI_NAME} --snapshots ./snaps
+  ${CLI_NAME} --snapshots ./snaps --format markdown
+  ${CLI_NAME} --snapshots ./snaps --fail-on-ttl-drop 20 --fail-on-growth-percent 25
+  ${CLI_NAME} --snapshots ./snaps --repo owner/repo
+  ${CLI_NAME} watch --url redis://localhost:6379 --snapshots ./snaps --interval 15m
+  ${CLI_NAME} push --snapshots ./snaps --web-url https://app.example.com --instance <id> --token <token>
+  ${CLI_NAME} watch --url redis://localhost:6379 --snapshots ./snaps --push --web-url https://app.example.com --instance <id> --token <token>
+
+Commands
+  (none)       Sample once. With --snapshots, diagnose growth against saved samples.
+  watch        Sample on --interval into --snapshots and print one line per sample.
+               Requires --url and --snapshots. Ctrl-C stops after the sample in flight.
+               Does not look up commits. Sampling and watch --push are not deprecated.
+  push         Upload *.snapshot.json files to redis-detective-web. No Redis connection.
+
+Options
+  -u, --url <url>         Redis URL. Defaults to $REDIS_URL. A password in the URL wins
+                          over $REDIS_PASSWORD and --password-stdin.
+      --password-stdin    Read the password from stdin when the URL has none. Never printed.
+      --json              JSON report. Same as --format json.
+      --summary           Text only, at most 15 lines. Default output is unchanged.
+      --format <name>     text (default), json, or markdown. Markdown omits example keys.
+      --write-json <file> Also write JSON to a file. Stdout still follows --format.
+      --sample-size <n>   Keys to sample (default ${String(SAMPLER_DEFAULTS.maxSampledKeys)}, ceiling ${String(SAMPLER_HARD_LIMITS.maxSampledKeys)}).
+      --timeout <ms>      Sampling budget in ms (default ${String(SAMPLER_DEFAULTS.maxDurationMs)}, ceiling ${String(SAMPLER_HARD_LIMITS.maxDurationMs)}).
+      --memory-samples <n>
+                          MEMORY USAGE SAMPLES (default ${String(SAMPLER_DEFAULTS.memoryUsageSamples)}, ceiling ${String(SAMPLER_HARD_LIMITS.maxMemoryUsageSamples)}).
+      --interval <dur>    Watch interval (45s, 15m, 2h, or seconds). Minimum ${String(MIN_WATCH_INTERVAL_MS / 1_000)}s, default ${String(DEFAULT_WATCH_INTERVAL_MS / 60_000)}m.
+      --push              After each watch sample, upload it to redis-detective-web.
+      --push-all          Also upload snapshots this instance has already accepted.
+      --push-max-bytes <n>
+                          Max upload body in bytes. Default 4194304 (4 MiB).
+      --push-max-age <dur>
+                          Skip snapshots older than this. Default 30d. 0 uploads every age.
+      --push-state-file <file>
+                          Where accepted snapshot ids are recorded.
+      --web-url <url>     redis-detective-web origin (or REDIS_DETECTIVE_WEB_URL).
+      --instance <id>     Instance id (or REDIS_DETECTIVE_INSTANCE).
+      --token <token>     Push token (or REDIS_DETECTIVE_TOKEN).
+      --databases <list>  Database indexes to sample (default 0).
+      --redact-keys       Replace example key names before printing.
+      --snapshots <dir>   Save this sample and diagnose against previous samples.
+      --min-growth-bytes <n>
+                          Memory finding floor in bytes. Default 8 MiB. Also needs the ratio.
+      --min-growth-ratio <fraction>
+                          Memory finding floor as a fraction. Default 0.02.
+      --repo <owner/repo> List candidate commits in the growth window. Not causes.
+      --skip-gh           Do not consult gh auth token.
+      --lookback-hours <n>
+                          Hours before the window to search (default ${String(DEFAULT_COMMIT_LOOKBACK_HOURS)}).
+      --fail-on-growth-percent <n>
+                          Exit 7 when estimated bytes grow by more than n percent.
+      --fail-on-growth-bytes <n>
+                          Exit 7 when estimated bytes grow by more than n bytes.
+      --fail-on-ttl-drop <n>
+                          Exit 7 when TTL coverage drops by more than n points.
+      --fail-on-new-untimed-patterns
+                          Exit 7 when a pattern first appears with no TTL.
+      --warn-only         Print crossed thresholds and still exit 0.
+  -h, --help              Show this help.
+      --help-all          Show deprecated alerting flags as well.
+  -V, --version           Show the version.
+
+Safety
+  Commands issued: INFO, DBSIZE, SCAN, TYPE, PTTL, MEMORY USAGE, and SELECT, plus HELLO
+  and CLIENT SETINFO from the driver. This tool never runs KEYS. Bounds: key count, scan
+  passes, sample rate, and a wall-clock deadline. Read-only and bounded; prefer a replica
+  for large instances.
+
+${HELP_POINTER}`;
+
+export const HELP_ALL_TEXT = `${CLI_NAME} — Redis Memory Health Check
 
 Read-only. No signup required. Samples your instance and reports what is using memory.
 Pass --snapshots to save each sample and, on later runs, name the pattern responsible
@@ -71,8 +155,14 @@ Commands
 
 Options
   -u, --url <url>         Redis connection URL. Defaults to $REDIS_URL.
+                          A password in the URL wins over $REDIS_PASSWORD and --password-stdin.
+      --password-stdin    Read the password from stdin when the URL has none. Never printed.
+                          REDIS_PASSWORD is used first when it is set.
       --json              Emit a machine-readable JSON report instead of text.
                           Same as --format json.
+      --summary           Text only, at most 15 lines: headline, top 3 patterns,
+                          a named cause when there is one, and one next step.
+                          The default report is unchanged.
       --format <name>     text (default), json, or markdown. Markdown is for GitHub
                           job summaries and PR comments; it never prints example keys.
       --write-json <file> Also write the JSON report to a file. Stdout still follows
@@ -201,14 +291,15 @@ Options
       --alert-pagerduty-events-url <url>
                           Deprecated in 0.7.x. Override the PagerDuty Events API URL
                           (tests / mock servers). Env: REDIS_DETECTIVE_PAGERDUTY_EVENTS_URL.
-  -h, --help              Show this help.
+  -h, --help              Show the short help.
+      --help-all          Show this help, including deprecated alerting flags.
   -V, --version           Show the version.
 
 Safety
   Only INFO, DBSIZE, bounded SCAN, and TYPE/PTTL/MEMORY USAGE on individually sampled keys are
-  issued. This tool never runs KEYS and never walks your whole key space, so it is safe to point
-  at a production instance. Sampling is bounded by key count, scan passes, sample rate and a
-  wall-clock deadline; a --sample-size above the ceiling is reduced and reported, not honoured.
+  issued, plus HELLO and CLIENT SETINFO from the driver. This tool never runs KEYS.
+  Read-only and bounded; prefer a replica for large instances. A --sample-size above the
+  ceiling is reduced and reported, not honoured.
 
   Every figure derived from the sample is an estimate and is labelled as one.
 `;

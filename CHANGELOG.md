@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.7.2
+
+Launch polish for the public CLI.
+
+### Sampling
+
+- Pipeline `TYPE`, `PTTL`, and `MEMORY USAGE` for each SCAN batch (at most 100 keys) so a latent server stays inside the deadline. The deadline is checked between batches. When it stops the run, the warning says how many keys were sampled versus the target.
+
+### Reports
+
+- A cluster or sentinel URL always warns that the sample is one node, in text, markdown, JSON, and diagnosis.
+- Text and markdown merge repeated pattern-and-mechanism causes into one entry. The JSON `causes` array is unchanged.
+- Human reports use one byte family (`B` / `KB` / `MB` / `GB`). JSON stays in raw bytes.
+- `--summary` prints at most 15 lines of text.
+
+### Errors
+
+- `NOAUTH`, `WRONGPASS`, `ECONNREFUSED`, TLS and plaintext timeouts, and `NOPERM` append a short hint. `NOPERM` exits 3. A database index the server rejects exits 2. A missing snapshot directory with no `--url` exits 2, and an empty directory says so.
+- Node older than 20.11 exits 2 before the process reads `crypto`.
+
+### Help
+
+- Default `--help` omits deprecated `--alert-*` flags, `test-alert`, and the alert examples. They are in `--help-all` and still work.
+- `--password-stdin` and `REDIS_PASSWORD` supply a password when the URL has none. A password already in the URL wins. The password is not printed.
+
 ## 0.7.1
 
 Deprecate CLI-hosted alerting UX while keeping it working through 0.7.x.
@@ -78,3 +103,63 @@ Fixes found while verifying the 0.6.0 publish of `@redis-detective/core` and `re
 ## 0.6.0
 
 Initial public `@redis-detective/core` package and matching `redis-detective` CLI release.
+
+## 0.5.0
+
+Subjects from `v0.4.6..v0.5.0`:
+
+- Add a URL-based programmatic API facade for in-process callers.
+- Ship library exports, types, and a bundled index.js in the npm package.
+- Add consumer-import tests for the programmatic API.
+- Document the programmatic API and bump to 0.5.0.
+- Keep snapshot pushes under the hosted function body limit.
+
+## 0.4.6
+
+Subjects from `v0.4.5..v0.4.6`:
+
+- Report real memory growth on large instances instead of a no-growth headline.
+
+## 0.4.5
+
+Subjects from `v0.4.4..v0.4.5`:
+
+- Add a reusable GitHub Action CI gate and a TTL-drift demo.
+- Add watch-loop alerting with Slack, webhook, and PagerDuty.
+- Persist the last finding so resolve payloads keep real numbers.
+- Add push and watch --push for uploading snapshots to redis-detective-web.
+
+## 0.4.4
+
+Subjects from `v0.4.3..v0.4.4`:
+
+- Keep a missing used_memory distinct from a resident zero so a quiet database is not recorded as empty.
+
+## 0.4.3
+
+Subjects from `v0.4.2..v0.4.3`:
+
+- Add --skip-gh so hosted callers can use GITHUB_TOKEN without consulting gh.
+
+## 0.4.2
+
+Subjects from `v0.4.1..v0.4.2`:
+
+- Skip GitHub commit lookup when the snapshot window has no memory growth.
+
+## 0.4.1
+
+Subjects from `v0.4.0..v0.4.1`:
+
+- version bump
+
+## 0.4.0
+
+Subjects from `v0.3.0..v0.4.0`:
+
+- Add solo GitHub auth fallback and defer lookup until candidates are useful.
+- Tighten commit candidates so Git never smuggles Cause ownership.
+
+## 0.3.0
+
+- Initial commit: Redis Detective CLI for safe sampled memory diagnosis and growth attribution.

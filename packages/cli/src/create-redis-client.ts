@@ -1,6 +1,8 @@
 import { createClient } from 'redis';
 
 import type {
+  KeyProbeRequest,
+  KeyProbeResult,
   MemoryUsageRequest,
   RedisCommandClient,
   ScanRequest,
@@ -120,6 +122,41 @@ export async function createRedisClient(
 
     memoryUsage: async (key: string, request: MemoryUsageRequest): Promise<number | null> =>
       raw.memoryUsage(key, { SAMPLES: request.samples }),
+
+    // Issued together before the first await so node-redis pipelines them on this connection.
+    // MEMORY USAGE failures are caught per key; a blocked command must not drop TYPE and PTTL.
+    probeKeys: async (
+      keys: readonly string[],
+      request: KeyProbeRequest,
+    ): Promise<readonly KeyProbeResult[]> => {
+      const queued = keys.map((key) => {
+        const typePromise = raw.type(key);
+        const pttlPromise = raw.pTTL(key);
+        const memoryPromise = request.includeMemory
+          ? raw.memoryUsage(key, { SAMPLES: request.samples }).then(
+              (bytes) => ({ failed: false, bytes }),
+              () => ({ failed: true, bytes: null as number | null }),
+            )
+          : Promise.resolve({ failed: false, bytes: null as number | null });
+        return { typePromise, pttlPromise, memoryPromise };
+      });
+
+      const results: KeyProbeResult[] = [];
+      for (const item of queued) {
+        const [type, pttl, memory] = await Promise.all([
+          item.typePromise,
+          item.pttlPromise,
+          item.memoryPromise,
+        ]);
+        results.push({
+          type,
+          ttlMs: normalizePttl(pttl),
+          serializedBytes: memory.failed ? null : memory.bytes,
+          memoryFailed: memory.failed,
+        });
+      }
+      return results;
+    },
   };
 
   return {

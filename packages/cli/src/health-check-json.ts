@@ -1,7 +1,8 @@
+import { serializeSnapshot } from '@redis-detective/core';
 import type { RedisSnapshot } from '@redis-detective/core';
 
+import { deploymentWarnings } from './deployment-warning.js';
 import type { HealthCheckReport, HealthFinding } from './health-check-report.js';
-import { serializeSnapshot } from '@redis-detective/core';
 
 /** Bump on any breaking change to the JSON shape; consumers key off this. */
 export const JSON_REPORT_SCHEMA_VERSION = 1;
@@ -19,6 +20,8 @@ export interface HealthCheckJson {
   readonly snapshot: RedisSnapshot;
   readonly findings: readonly HealthCheckJsonFinding[];
   readonly caveats: readonly string[];
+  /** Cluster or sentinel: this URL is one node. Empty on standalone. */
+  readonly warnings: readonly string[];
 }
 
 export interface HealthCheckJsonFinding {
@@ -44,5 +47,6 @@ export function toHealthCheckJson(report: HealthCheckReport): HealthCheckJson {
       recommendedAction: finding.recommendedAction,
     })),
     caveats: report.caveats,
+    warnings: deploymentWarnings(report.snapshot.instance.mode),
   };
 }

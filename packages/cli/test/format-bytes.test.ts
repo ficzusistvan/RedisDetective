@@ -8,6 +8,8 @@ import {
   formatPercent,
 } from '@redis-detective/cli';
 
+import { finishSentence, humanizeByteQuantities } from '../src/format-bytes.js';
+
 describe('formatBytes', () => {
   it('uses binary units', () => {
     expect(formatBytes(512)).toBe('512 B');
@@ -34,6 +36,21 @@ describe('formatEstimatedBytes', () => {
   it('marks an extrapolation and leaves a measurement bare', () => {
     expect(formatEstimatedBytes(2_048, true)).toBe('~2.0 KB est.');
     expect(formatEstimatedBytes(2_048, false)).toBe('2.0 KB');
+  });
+});
+
+describe('humanizeByteQuantities', () => {
+  it('uses the same MB/KB family as the rest of the report', () => {
+    expect(humanizeByteQuantities('moved from 7734695 bytes to 8 MiB')).toBe(
+      'moved from 7.4 MB to 8.0 MB',
+    );
+  });
+
+  it('does not add a second full stop after est.', () => {
+    expect(finishSentence('covering ~1.6 MB est.')).toBe('covering ~1.6 MB est.');
+    expect(finishSentence('an unmeasured amount of memory')).toBe(
+      'an unmeasured amount of memory.',
+    );
   });
 });
 

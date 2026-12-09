@@ -8,6 +8,7 @@ import {
   formatEstimatedBytes,
   formatPercent,
 } from './format-bytes.js';
+import { deploymentWarnings } from './deployment-warning.js';
 import type { HealthCheckReport } from './health-check-report.js';
 import { omitExampleKeySentence } from './omit-example-keys.js';
 import { redactRedisUrl } from './redact-redis-url.js';
@@ -52,10 +53,11 @@ export function renderMarkdownReport(report: HealthCheckReport): string {
   lines.push(
     `- **Keys:** ${formatCount(totalKeys, false)}`,
     `- **Evicted / expired:** ${formatCount(memory.evictedKeys, false)} / ${formatCount(memory.expiredKeys, false)}`,
-    '',
-    '## Findings',
-    '',
   );
+  for (const warning of deploymentWarnings(instance.mode)) {
+    lines.push(`- **Note:** ${warning}`);
+  }
+  lines.push('', '## Findings', '');
 
   if (report.findings.length === 0) {
     lines.push(

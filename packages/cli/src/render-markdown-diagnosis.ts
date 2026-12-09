@@ -1,14 +1,13 @@
 import type {
   AnomalyEvent,
   GitCommitCandidate,
-  PatternAttribution,
   RedisSnapshot,
   TemporalRelation,
   TTLDriftEvent,
 } from '@redis-detective/core';
-import { ANOMALY_METRIC_PHRASE } from '@redis-detective/core';
 
 import { collectSamplingWarnings } from './collect-sampling-warnings.js';
+import { deploymentWarningsFromSnapshots } from './deployment-warning.js';
 import type { DiagnosisReport } from '@redis-detective/core';
 import type { CiGateResult } from '@redis-detective/core';
 import { EVIDENCE_VOCABULARY, STRENGTH_LABEL } from './evidence-vocabulary.js';
@@ -17,7 +16,15 @@ import {
   formatCiGateFindingRule,
   formatCiGateOutcome,
 } from './format-ci-gate-finding.js';
-import { formatBytes, formatCount, formatEstimatedBytes, formatPercent } from './format-bytes.js';
+import {
+  formatBytes,
+  formatCount,
+  formatEstimatedBytes,
+  formatPercent,
+  humanizeByteQuantities,
+} from './format-bytes.js';
+import { groupRenderedCauses } from './group-rendered-causes.js';
+import type { RenderedCause } from './group-rendered-causes.js';
 import { redactRedisUrl } from './redact-redis-url.js';
 
 const TEMPORAL_LABEL: Record<TemporalRelation, string> = {
@@ -56,6 +63,9 @@ export function renderMarkdownDiagnosis(
 
   if (gate !== null) {
     sections.push(`- **Gate:** ${formatCiGateOutcome(gate)}`);
+  }
+  for (const warning of deploymentWarningsFromSnapshots(report.snapshots)) {
+    sections.push(`- **Note:** ${warning}`);
   }
 
   sections.push('', '## Why', '', report.explanation.headline, '', report.explanation.summary);
@@ -104,7 +114,7 @@ export function renderMarkdownDiagnosis(
   appendListSection(
     sections,
     'Causes',
-    graph.attributions.map((attribution) => renderCause(attribution, graph.anomalies)),
+    groupRenderedCauses(graph.attributions, graph.anomalies).map((cause) => renderCause(cause)),
   );
   appendListSection(
     sections,
@@ -142,7 +152,7 @@ export function renderMarkdownDiagnosis(
     '',
   );
 
-  return `${sections.join('\n')}\n`;
+  return humanizeByteQuantities(`${sections.join('\n')}\n`);
 }
 
 export function renderGateMarkdown(gate: CiGateResult): string {
@@ -181,31 +191,20 @@ export function renderGateMarkdown(gate: CiGateResult): string {
   return lines.join('\n');
 }
 
-function renderCause(attribution: PatternAttribution, anomalies: readonly AnomalyEvent[]): string {
-  const anomaly = anomalies.find((event) => event.eventId === attribution.anomalyId);
-  const metric =
-    anomaly === undefined ? 'growth' : ANOMALY_METRIC_PHRASE[anomaly.metric];
-  const mechanism = EVIDENCE_VOCABULARY.mechanism[attribution.mechanism];
-  const growthBits = [
-    attribution.bytesGrowth !== 0 ? formatEstimatedBytes(attribution.bytesGrowth, true) : null,
-    attribution.keyCountGrowth !== 0
-      ? `${attribution.keyCountGrowth > 0 ? '+' : ''}${formatCount(attribution.keyCountGrowth, true)} keys`
-      : null,
-  ].filter((bit): bit is string => bit !== null);
-
+function renderCause(cause: RenderedCause): string {
   const lines = [
-    `**\`${attribution.pattern}\`** accounts for ${formatPercent(attribution.shareOfAnomalyGrowth)} of the ${metric} growth (${STRENGTH_LABEL[attribution.evidenceStrength]})`,
+    `**\`${cause.pattern}\`** accounts for ${cause.shareLine} (${STRENGTH_LABEL[cause.strength]})`,
     '',
-    `Mechanism: ${mechanism.summary}`,
+    `Mechanism: ${cause.mechanism}`,
   ];
-  if (growthBits.length > 0) {
-    lines.push('', growthBits.join(', '));
+  if (cause.growth !== null) {
+    lines.push('', cause.growth);
   }
-  for (const observation of attribution.observations) {
+  for (const observation of cause.observations) {
     lines.push('', `- ${observation}`);
   }
-  if (mechanism.action !== null) {
-    lines.push('', `→ ${mechanism.action}`);
+  if (cause.action !== null) {
+    lines.push('', `→ ${cause.action}`);
   }
   return lines.join('\n');
 }

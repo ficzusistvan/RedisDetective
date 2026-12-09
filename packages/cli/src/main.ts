@@ -25,10 +25,10 @@ import type {
 } from '@redis-detective/github-integration';
 import type { LlmClient } from '@redis-detective/core';
 
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, stat, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
-import { CLI_NAME, CLI_VERSION, HELP_TEXT } from './cli-usage.js';
+import { CLI_NAME, CLI_VERSION, HELP_ALL_TEXT, HELP_TEXT } from './cli-usage.js';
 import {
   TEST_ALERT_DEPRECATION,
   WATCH_CLI_ALERTING_DEPRECATION,
@@ -48,6 +48,8 @@ import { CliUsageError, parseCliArgs } from './parse-cli-args.js';
 import type { CliOptions } from './parse-cli-args.js';
 import { StoredSnapshotError } from '@redis-detective/core';
 import { redactRedisUrl } from './redact-redis-url.js';
+import { redisFailureHint } from './redis-error-hints.js';
+import { applyRedisPassword, readPasswordFromStdin } from './redis-url-password.js';
 import { resolveAlertConfig } from './resolve-alert-config.js';
 import { runTestAlert } from './run-test-alert.js';
 import { renderJsonDiagnosis } from './render-json-diagnosis.js';
@@ -56,6 +58,7 @@ import { renderMarkdownDiagnosis } from './render-markdown-diagnosis.js';
 import { renderMarkdownReport } from './render-markdown-report.js';
 import { renderTextDiagnosis } from './render-text-diagnosis.js';
 import { renderTextReport } from './render-text-report.js';
+import { renderDiagnosisSummary, renderHealthSummary } from './render-text-summary.js';
 import { runDiagnosis } from './run-diagnosis.js';
 import type { RunDiagnosisRequest } from './run-diagnosis.js';
 import { runHealthCheck } from './run-health-check.js';
@@ -124,6 +127,11 @@ export interface MainContext {
    */
   readonly readGhAuthToken?: ReadGhAuthToken;
   /**
+   * Injected so `--password-stdin` does not read the test runner's stdin.
+   * Production reads stdin once. The password is never written to a stream.
+   */
+  readonly readStdinPassword?: () => Promise<string>;
+  /**
    * Injected so a diagnosis can authenticate to GitHub without reaching the network.
    * Production uses `globalThis.fetch`.
    */
@@ -182,6 +190,11 @@ export async function main(context: MainContext): Promise<ExitCode> {
     throw error;
   }
 
+  if (options.helpAll) {
+    streams.writeOut(HELP_ALL_TEXT);
+    return EXIT_CODES.ok;
+  }
+
   if (options.help) {
     streams.writeOut(HELP_TEXT);
     return EXIT_CODES.ok;
@@ -190,6 +203,22 @@ export async function main(context: MainContext): Promise<ExitCode> {
   if (options.version) {
     streams.writeOut(`${CLI_NAME} ${CLI_VERSION}\n`);
     return EXIT_CODES.ok;
+  }
+
+  const withPassword = await applyRedisPassword(
+    options,
+    context.env,
+    context.readStdinPassword ?? readPasswordFromStdin,
+  );
+  if (withPassword.ok === false) {
+    streams.writeError(withPassword.message);
+    return EXIT_CODES.usageError;
+  }
+  options = withPassword.options;
+
+  if (options.summary && options.outputFormat !== 'text') {
+    streams.writeError('--summary applies to text output only.\n');
+    return EXIT_CODES.usageError;
   }
 
   if (options.command === 'watch') {
@@ -290,12 +319,14 @@ async function runHealthCheckCommand(
         ? renderJsonReport(report)
         : options.outputFormat === 'markdown'
           ? renderMarkdownReport(report)
-          : renderTextReport(report);
+          : options.summary
+            ? renderHealthSummary(report)
+            : renderTextReport(report);
     streams.writeOut(rendered);
     await writeJsonSideChannel(options.writeJsonPath, renderJsonReport(report));
     return EXIT_CODES.ok;
   } catch (error) {
-    return reportCaughtError(streams, error);
+    return reportCaughtError(streams, error, redisUrl);
   } finally {
     await connected.connection.close();
   }
@@ -468,7 +499,7 @@ async function runWatchCommand(context: MainContext, options: CliOptions): Promi
     );
     return EXIT_CODES.ok;
   } catch (error) {
-    return reportCaughtError(streams, error);
+    return reportCaughtError(streams, error, options.redisUrl);
   } finally {
     await connected.connection.close();
   }
@@ -681,6 +712,21 @@ async function runDiagnosisCommand(
   };
 
   if (redisUrl === null) {
+    if (context.openSnapshotStore === undefined) {
+      const state = await snapshotDirectoryState(snapshotDirectory);
+      if (state === 'missing') {
+        context.streams.writeError(
+          `No snapshot directory at ${snapshotDirectory}. Run with --url first to create it.\n`,
+        );
+        return EXIT_CODES.usageError;
+      }
+      if (state === 'empty') {
+        context.streams.writeError(
+          `No snapshot files (*.snapshot.json) in ${snapshotDirectory}.\n`,
+        );
+        return EXIT_CODES.usageError;
+      }
+    }
     return writeDiagnosis(context, options, request);
   }
 
@@ -790,7 +836,7 @@ async function writeDiagnosis(
           warnOnly: options.warnOnly,
         })
       : null;
-    streams.writeOut(renderDiagnosis(options.outputFormat, report, gate));
+    streams.writeOut(renderDiagnosis(options.outputFormat, report, gate, options.summary));
     await writeJsonSideChannel(options.writeJsonPath, renderJsonDiagnosis(report, gate));
     if (gate?.outcome === 'fail') {
       return EXIT_CODES.thresholdExceeded;
@@ -800,7 +846,7 @@ async function writeDiagnosis(
     }
     return EXIT_CODES.ok;
   } catch (error) {
-    return reportCaughtError(streams, error);
+    return reportCaughtError(streams, error, request.target);
   }
 }
 
@@ -812,6 +858,7 @@ function renderDiagnosis(
   format: CliOptions['outputFormat'],
   report: Parameters<typeof renderTextDiagnosis>[0],
   gate: CiGateResult | null,
+  summary: boolean,
 ): string {
   switch (format) {
     case 'json':
@@ -819,7 +866,7 @@ function renderDiagnosis(
     case 'markdown':
       return renderMarkdownDiagnosis(report, gate);
     case 'text':
-      return renderTextDiagnosis(report, gate);
+      return summary ? renderDiagnosisSummary(report) : renderTextDiagnosis(report, gate);
   }
 }
 
@@ -850,13 +897,21 @@ async function openConnection(
     }
     if (error instanceof RedisConnectionError) {
       context.streams.writeError(`Could not connect to ${target}: ${error.message}\n`);
+      const hint = redisFailureHint(error.message, redisUrl);
+      if (hint !== null) {
+        context.streams.writeError(`${hint.hint}\n`);
+      }
       return { ok: false, exitCode: EXIT_CODES.connectionError };
     }
     throw error;
   }
 }
 
-function reportCaughtError(streams: MainStreams, error: unknown): ExitCode {
+function reportCaughtError(
+  streams: MainStreams,
+  error: unknown,
+  redisUrl: string | null = null,
+): ExitCode {
   if (error instanceof NotImplementedError) {
     return reportNotImplemented(streams, error);
   }
@@ -883,7 +938,27 @@ function reportCaughtError(streams: MainStreams, error: unknown): ExitCode {
     streams.writeError(`${error.message}\n`);
     return EXIT_CODES.githubError;
   }
+  if (error instanceof Error) {
+    const hint = redisFailureHint(error.message, redisUrl);
+    if (hint !== null) {
+      streams.writeError(`${error.message}\n${hint.hint}\n`);
+      return hint.exitCode;
+    }
+  }
   throw error;
+}
+
+async function snapshotDirectoryState(directory: string): Promise<'missing' | 'empty' | 'ready'> {
+  try {
+    const info = await stat(directory);
+    if (!info.isDirectory()) {
+      return 'missing';
+    }
+  } catch {
+    return 'missing';
+  }
+  const names = await readdir(directory);
+  return names.some((name) => name.endsWith('.snapshot.json')) ? 'ready' : 'empty';
 }
 
 /**

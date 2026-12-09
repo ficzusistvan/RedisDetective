@@ -1,14 +1,13 @@
 import type {
   AnomalyEvent,
   GitCommitCandidate,
-  PatternAttribution,
   RedisSnapshot,
   TemporalRelation,
   TTLDriftEvent,
 } from '@redis-detective/core';
-import { ANOMALY_METRIC_PHRASE } from '@redis-detective/core';
 
 import { collectSamplingWarnings } from './collect-sampling-warnings.js';
+import { deploymentWarningsFromSnapshots } from './deployment-warning.js';
 import type { DiagnosisReport } from '@redis-detective/core';
 import type { CiGateResult } from '@redis-detective/core';
 import { EVIDENCE_VOCABULARY, STRENGTH_LABEL } from './evidence-vocabulary.js';
@@ -17,7 +16,15 @@ import {
   formatCiGateFindingRule,
   formatCiGateOutcome,
 } from './format-ci-gate-finding.js';
-import { formatBytes, formatCount, formatEstimatedBytes, formatPercent } from './format-bytes.js';
+import {
+  formatBytes,
+  formatCount,
+  formatEstimatedBytes,
+  formatPercent,
+  humanizeByteQuantities,
+} from './format-bytes.js';
+import { groupRenderedCauses } from './group-rendered-causes.js';
+import type { RenderedCause } from './group-rendered-causes.js';
 
 const TEMPORAL_LABEL: Record<TemporalRelation, string> = {
   'before-anomaly': 'before the growth',
@@ -61,34 +68,24 @@ function renderHeader(report: DiagnosisReport): string {
 
   const width = Math.max(...rows.map((row) => (row[0] ?? '').length));
   const lines = rows.map(([label, value]) => `${(label ?? '').padEnd(width)}  ${value ?? ''}`);
-  return ['Redis Memory Diagnosis', ...lines].join('\n');
+  const warnings = deploymentWarningsFromSnapshots(report.snapshots).map(
+    (warning) => `! ${warning}`,
+  );
+  return ['Redis Memory Diagnosis', ...lines, ...warnings].join('\n');
 }
 
-function renderCause(
-  attribution: PatternAttribution,
-  index: number,
-  anomalies: readonly AnomalyEvent[],
-): string {
-  const anomaly = anomalies.find((event) => event.eventId === attribution.anomalyId);
-  const metric =
-    anomaly === undefined ? 'growth' : ANOMALY_METRIC_PHRASE[anomaly.metric];
-  const mechanism = EVIDENCE_VOCABULARY.mechanism[attribution.mechanism];
-  const growthBits = [
-    attribution.bytesGrowth !== 0 ? formatEstimatedBytes(attribution.bytesGrowth, true) : null,
-    attribution.keyCountGrowth !== 0
-      ? `${attribution.keyCountGrowth > 0 ? '+' : ''}${formatCount(attribution.keyCountGrowth, true)} keys`
-      : null,
-  ].filter((bit): bit is string => bit !== null);
-
+function renderCause(cause: RenderedCause, index: number): string {
   const lines = [
-    `${index + 1}. ${attribution.pattern} accounts for ${formatPercent(attribution.shareOfAnomalyGrowth)} of the ${metric} growth  ${strengthTag(attribution.evidenceStrength)}`,
-    `   Mechanism: ${mechanism.summary}`,
+    `${String(index + 1)}. ${cause.pattern} accounts for ${cause.shareLine}  ${strengthTag(cause.strength)}`,
+    `   Mechanism: ${cause.mechanism}`,
   ];
-  if (growthBits.length > 0) {
-    lines.push(`   ${growthBits.join(', ')}`);
+  if (cause.growth !== null) {
+    for (const line of cause.growth.split('\n')) {
+      lines.push(`   ${line}`);
+    }
   }
-  lines.push(...observationLines(attribution.observations));
-  const action = actionLine(mechanism.action);
+  lines.push(...observationLines(cause.observations));
+  const action = actionLine(cause.action);
   if (action !== null) {
     lines.push(action);
   }
@@ -334,8 +331,8 @@ export function renderTextDiagnosis(
     renderGateText(gate),
     renderSection(
       'Causes',
-      graph.attributions.map((attribution, index) =>
-        renderCause(attribution, index, graph.anomalies),
+      groupRenderedCauses(graph.attributions, graph.anomalies).map((cause, index) =>
+        renderCause(cause, index),
       ),
     ),
     renderSection(
@@ -360,5 +357,5 @@ export function renderTextDiagnosis(
     renderLatestSnapshot(latestSnapshot(report.snapshots)),
   ].filter((section): section is string => section !== null);
 
-  return `${sections.join('\n\n')}\n`;
+  return humanizeByteQuantities(`${sections.join('\n\n')}\n`);
 }

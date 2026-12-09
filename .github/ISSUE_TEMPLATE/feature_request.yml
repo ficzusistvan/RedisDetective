@@ -1,0 +1,19 @@
+name: Feature request
+description: A change to redis-detective
+title: '[feature] '
+labels: []
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What you are trying to learn about a Redis instance, and what the CLI does not do today.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: The behaviour you want, including any command or report change.
+    validations:
+      required: true

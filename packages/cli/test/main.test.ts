@@ -29,6 +29,7 @@ import { createMemoryAlertStateStore } from '@redis-detective/alerts';
 import { GitHubApiError } from '@redis-detective/github-integration';
 import type { GitHubFetch } from '@redis-detective/github-integration';
 import { SAMPLER_DEFAULTS, SAMPLER_HARD_LIMITS } from '@redis-detective/sampler';
+import type { RedisCommandClient } from '@redis-detective/sampler';
 import { leakingSnapshots } from './helpers/leaking-snapshots.js';
 import { patternFixture, snapshotFixture } from './helpers/snapshot-builder.js';
 import { fakeGitHubCommitSource, rawCommit } from './helpers/fake-github-commit-source.js';
@@ -67,6 +68,7 @@ async function run(
     readonly openSnapshotStore?: OpenSnapshotStore;
     readonly createCommitSource?: CreateCommitSource;
     readonly readGhAuthToken?: () => Promise<string | null>;
+    readonly readStdinPassword?: () => Promise<string>;
     readonly githubFetch?: GitHubFetch;
     readonly stopSignal?: AbortSignal;
     readonly watchDeps?: WatchDeps;
@@ -97,6 +99,9 @@ async function run(
       (() => Promise.resolve({ client: leakyInstance(), close: () => Promise.resolve() })),
     // Never shell out to `gh` in this suite.
     readGhAuthToken: options.readGhAuthToken ?? (() => Promise.resolve(null)),
+    ...(options.readStdinPassword === undefined
+      ? {}
+      : { readStdinPassword: options.readStdinPassword }),
     ...(options.githubFetch === undefined ? {} : { githubFetch: options.githubFetch }),
     ...(options.openSnapshotStore === undefined
       ? {}
@@ -144,7 +149,10 @@ describe('main', () => {
       const help = (await run(['--help'])).out;
 
       expect(help).toContain('--timeout');
-      expect(help).toContain(`ceiling of ${String(SAMPLER_HARD_LIMITS.maxDurationMs)}`);
+      expect(help).toContain(`ceiling ${String(SAMPLER_HARD_LIMITS.maxDurationMs)}`);
+      expect((await run(['--help-all'])).out).toContain(
+        `ceiling of ${String(SAMPLER_HARD_LIMITS.maxDurationMs)}`,
+      );
     });
 
     it('documents the watch command, its interval and what it will not do', async () => {
@@ -153,7 +161,8 @@ describe('main', () => {
       expect(help).toContain('watch');
       expect(help).toContain('--interval');
       expect(help).toContain('Ctrl-C stops after the sample in flight');
-      expect(help).toContain('never looked up while watching');
+      expect(help).toContain('Does not look up commits');
+      expect((await run(['--help-all'])).out).toContain('never looked up while watching');
     });
 
     it('documents --memory-samples with its default and its ceiling', async () => {
@@ -161,7 +170,7 @@ describe('main', () => {
 
       expect(help).toContain('--memory-samples');
       expect(help).toContain(
-        `of ${String(SAMPLER_HARD_LIMITS.maxMemoryUsageSamples)} (default ${String(SAMPLER_DEFAULTS.memoryUsageSamples)})`,
+        `(default ${String(SAMPLER_DEFAULTS.memoryUsageSamples)}, ceiling ${String(SAMPLER_HARD_LIMITS.maxMemoryUsageSamples)})`,
       );
     });
 
@@ -169,13 +178,6 @@ describe('main', () => {
       const help = (await run(['--help'])).out;
       expect(help).toContain('--repo');
       expect(help).toContain('--skip-gh');
-      expect(help).toContain('GitHub App');
-      expect(help).toContain('Solo fallback');
-      expect(help).toContain('gh auth');
-      expect(help).toContain('GITHUB_TOKEN');
-      expect(help).toContain('memory growth');
-      expect(help).toContain('.env');
-      expect(help).toContain('LLM_API_KEY');
       expect(help).toContain('--format');
       expect(help).toContain('markdown');
       expect(help).toContain('--write-json');
@@ -183,12 +185,27 @@ describe('main', () => {
       expect(help).toContain('--fail-on-growth-percent');
       expect(help).toContain('--warn-only');
       expect(help).toContain('Exit 7');
-      expect(help).toContain('--alert-slack-webhook');
-      expect(help).toContain('Deprecated in 0.7.x');
-      expect(help).toContain('test-alert');
-      expect(help).toContain('--alert-dry-run');
-      expect(help).toContain('X-Redis-Detective-Signature');
-      expect(help).toContain('redis-detective-web');
+      expect(help).not.toContain('--alert-slack-webhook');
+      expect(help).toContain('Deprecated alerting flags: see --help-all');
+      expect(help.split('\n').length).toBeLessThanOrEqual(100);
+
+      const all = (await run(['--help-all'])).out;
+      expect(all).toContain('GitHub App');
+      expect(all).toContain('Solo fallback');
+      expect(all).toContain('gh auth');
+      expect(all).toContain('GITHUB_TOKEN');
+      expect(all).toContain('LLM_API_KEY');
+      expect(all).toContain('--alert-slack-webhook');
+      expect(all).toContain('Deprecated in 0.7.x');
+      expect(all).toContain('test-alert');
+      expect(all).toContain('--alert-dry-run');
+      expect(all).toContain('X-Redis-Detective-Signature');
+      expect(all).toContain('redis-detective-web');
+    });
+
+    it('snapshots --help and --help-all', async () => {
+      expect((await run(['--help'])).out).toMatchSnapshot();
+      expect((await run(['--help-all'])).out).toMatchSnapshot();
     });
 
     it('prints the version', async () => {
@@ -409,6 +426,26 @@ describe('main', () => {
       expect(parsed.reportType).toBe('diagnosis');
       expect(parsed.gate).toBeUndefined();
       expect(result.err).toBe('');
+    });
+
+    it('prints a short text summary and leaves the default report long', async () => {
+      const store = () => createMemorySnapshotStore(leakingSnapshots());
+      const summary = await run(['--snapshots', './snaps', '--summary'], {
+        openSnapshotStore: store,
+      });
+      const full = await run(['--snapshots', './snaps'], { openSnapshotStore: store });
+
+      expect(summary.exitCode).toBe(EXIT_CODES.ok);
+      expect(summary.out.trim().split('\n').length).toBeLessThanOrEqual(15);
+      expect(summary.out).toContain('cart:items:*');
+      expect(summary.out.length).toBeLessThan(full.out.length);
+      expect(full.out).toContain('Causes');
+
+      const refused = await run(['--snapshots', './snaps', '--summary', '--json'], {
+        openSnapshotStore: store,
+      });
+      expect(refused.exitCode).toBe(EXIT_CODES.usageError);
+      expect(refused.err).toContain('--summary applies to text output only');
     });
 
     it('writes Markdown on --format markdown and never prints example keys', async () => {
@@ -1069,6 +1106,50 @@ describe('main', () => {
   });
 
   describe('failure', () => {
+    it('uses REDIS_PASSWORD when the URL has none and never prints it', async () => {
+      let seen = '';
+      const result = await run(['--url', 'redis://127.0.0.1:6379'], {
+        env: { REDIS_PASSWORD: 'sup3rs3cret' },
+        connect: (url) => {
+          seen = url;
+          return Promise.resolve({ client: leakyInstance(), close: () => Promise.resolve() });
+        },
+      });
+
+      expect(result.exitCode).toBe(EXIT_CODES.ok);
+      expect(seen).toContain('sup3rs3cret');
+      expect(`${result.out}${result.err}`).not.toContain('sup3rs3cret');
+    });
+
+    it('keeps a URL password ahead of REDIS_PASSWORD', async () => {
+      let seen = '';
+      await run(['--url', 'redis://:from-url@127.0.0.1:6379'], {
+        env: { REDIS_PASSWORD: 'from-env' },
+        connect: (url) => {
+          seen = url;
+          return Promise.resolve({ client: leakyInstance(), close: () => Promise.resolve() });
+        },
+      });
+
+      expect(seen).toContain('from-url');
+      expect(seen).not.toContain('from-env');
+    });
+
+    it('reads --password-stdin when the URL and REDIS_PASSWORD have no password', async () => {
+      let seen = '';
+      const result = await run(['--url', 'redis://127.0.0.1:6379', '--password-stdin'], {
+        readStdinPassword: () => Promise.resolve('stdin-secret\n'),
+        connect: (url) => {
+          seen = url;
+          return Promise.resolve({ client: leakyInstance(), close: () => Promise.resolve() });
+        },
+      });
+
+      expect(result.exitCode).toBe(EXIT_CODES.ok);
+      expect(seen).toContain('stdin-secret');
+      expect(`${result.out}${result.err}`).not.toContain('stdin-secret');
+    });
+
     it('reports a connection failure with a dedicated exit code', async () => {
       const result = await run(['--url', 'redis://localhost:6379'], {
         connect: () => Promise.reject(new RedisConnectionError('connection refused')),
@@ -1100,6 +1181,7 @@ describe('main', () => {
               type: () => Promise.resolve('none'),
               pttl: () => Promise.resolve(null),
               memoryUsage: () => Promise.resolve(null),
+              probeKeys: () => Promise.resolve([]),
             },
             close: () => {
               closed = true;
@@ -1111,8 +1193,84 @@ describe('main', () => {
       expect(closed).toBe(true);
       expect(result).toBeInstanceOf(Error);
     });
+
+    it('adds a NOAUTH hint and keeps the password out of the error', async () => {
+      const result = await run(['--url', 'redis://:sup3rs3cret@localhost:6379'], {
+        connect: () => Promise.reject(new RedisConnectionError('NOAUTH Authentication required.')),
+      });
+
+      expect(result.exitCode).toBe(EXIT_CODES.connectionError);
+      expect(result.err).toContain('Could not connect to');
+      expect(result.err).toContain('redis://:PASSWORD@host:6379');
+      expect(result.err).not.toContain('sup3rs3cret');
+    });
+
+    it('maps NOPERM to exit 3 and names the commands the tool needs', async () => {
+      const result = await run(['--url', 'redis://localhost:6379'], {
+        connect: () =>
+          Promise.resolve({
+            client: rejectingClient(
+              "NOPERM this user has no permissions to run the 'select' command",
+            ),
+            close: () => Promise.resolve(),
+          }),
+      });
+
+      expect(result.exitCode).toBe(EXIT_CODES.connectionError);
+      expect(result.err).toContain('NOPERM');
+      expect(result.err).toContain('+memory|usage');
+      expect(result.err).toContain('HELLO');
+    });
+
+    it('maps a bad database index to exit 2', async () => {
+      const result = await run(['--url', 'redis://localhost:6379', '--databases', '99'], {
+        connect: () =>
+          Promise.resolve({
+            client: rejectingClient('ERR DB index is out of range'),
+            close: () => Promise.resolve(),
+          }),
+      });
+
+      expect(result.exitCode).toBe(EXIT_CODES.usageError);
+      expect(result.err).toContain('does not exist on this server');
+    });
+
+    it('exits 2 when --snapshots has no directory and no --url', async () => {
+      const missing = join(tmpdir(), 'redis-detective-missing-snapshots');
+      const result = await run(['--snapshots', missing]);
+
+      expect(result.exitCode).toBe(EXIT_CODES.usageError);
+      expect(result.err).toContain(`No snapshot directory at ${missing}`);
+      expect(result.err).toContain('Run with --url first');
+    });
+
+    it('says when the snapshot directory has no snapshot files', async () => {
+      const directory = await mkdtemp(join(tmpdir(), 'redis-detective-empty-'));
+      try {
+        const result = await run(['--snapshots', directory]);
+
+        expect(result.exitCode).toBe(EXIT_CODES.usageError);
+        expect(result.err).toContain('No snapshot files (*.snapshot.json)');
+      } finally {
+        await rm(directory, { recursive: true, force: true });
+      }
+    });
   });
 });
+
+function rejectingClient(message: string): RedisCommandClient {
+  const fail = (): Promise<never> => Promise.reject(new Error(message));
+  return {
+    info: fail,
+    select: () => Promise.resolve(),
+    dbSize: () => Promise.resolve(0),
+    scan: () => Promise.resolve({ cursor: '0', keys: [] }),
+    type: () => Promise.resolve('none'),
+    pttl: () => Promise.resolve(null),
+    memoryUsage: () => Promise.resolve(null),
+    probeKeys: () => Promise.resolve([]),
+  };
+}
 
 const MIB = 1024 * 1024;
 

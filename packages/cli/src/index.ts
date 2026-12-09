@@ -1,4 +1,4 @@
-export { CLI_NAME, CLI_VERSION, HELP_TEXT } from './cli-usage.js';
+export { CLI_NAME, CLI_VERSION, HELP_ALL_TEXT, HELP_TEXT } from './cli-usage.js';
 export { readCliVersion } from './read-cli-version.js';
 
 export { EXIT_CODES } from './exit-codes.js';

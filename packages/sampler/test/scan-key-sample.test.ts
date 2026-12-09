@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { resolveSamplerOptions, scanKeySample } from '@redis-detective/sampler';
+import {
+  SCAN_PROBE_BATCH_CAP,
+  isMissingKeyType,
+  normalizeDataType,
+  resolveSamplerOptions,
+  scanKeySample,
+} from '@redis-detective/sampler';
 import type { ResolvedSamplerOptions, ScanKeySampleDeps } from '@redis-detective/sampler';
 
 import { FakeRedisCommandClient, fakeKeys } from '@redis-detective/sampler/testing';
@@ -157,8 +163,23 @@ describe('scanKeySample', () => {
     expect(result.keys).toHaveLength(5);
     expect(result.keys.every((key) => key.serializedBytes === null)).toBe(true);
     expect(result.warnings.join(' ')).toContain('MEMORY USAGE is unavailable');
-    // Asked once, learned it was blocked, stopped asking.
-    expect(client.countCommands('MEMORY USAGE')).toBe(1);
+    expect(result.warnings.filter((warning) => warning.includes('MEMORY USAGE'))).toHaveLength(1);
+    // The first pipeline asks once per key in that batch, then later batches stop asking.
+    expect(client.countCommands('MEMORY USAGE')).toBe(5);
+  });
+
+  it('stops asking for MEMORY USAGE after the first blocked batch', async () => {
+    const { client, options, deps } = fixture(
+      { databases: { 0: fakeKeys('session:', 250) }, memoryUsageBlocked: true },
+      { maxSampledKeys: 250, scanCount: 100 },
+    );
+
+    const result = await scanKeySample(client, options, deps);
+
+    expect(result.keys).toHaveLength(250);
+    expect(result.keys.every((key) => key.serializedBytes === null)).toBe(true);
+    expect(client.countCommands('MEMORY USAGE')).toBe(SCAN_PROBE_BATCH_CAP);
+    expect(client.probeBatchSizes.every((size) => size <= SCAN_PROBE_BATCH_CAP)).toBe(true);
   });
 
   it('skips keys that expired between SCAN and TYPE', async () => {
@@ -196,6 +217,77 @@ describe('scanKeySample', () => {
     expect(result.keyspaceSize).toBe(80);
     expect(new Set(result.keys.map((key) => key.db))).toEqual(new Set([0, 2]));
     expect(result.keys.length).toBeLessThanOrEqual(20);
+  });
+
+  it('pipelines each SCAN batch and stays within one batch of the deadline', async () => {
+    const roundTripMs = 50;
+    const { client, options, deps } = fixture(
+      { databases: { 0: fakeKeys('session:', 20_000) }, msPerCommand: roundTripMs },
+      { maxDurationMs: 10_000, maxSampledKeys: 1_000, scanCount: 500 },
+    );
+
+    const result = await scanKeySample(client, options, deps);
+
+    expect(client.maxInFlight).toBeGreaterThan(1);
+    expect(client.probeBatchSizes.every((size) => size <= SCAN_PROBE_BATCH_CAP)).toBe(true);
+    expect(client.probeBatchSizes.every((size) => size > 1)).toBe(true);
+    expect(result.keys.length).toBe(1_000);
+    expect(result.truncated).toBe(false);
+    expect(client.now()).toBeLessThanOrEqual(options.maxDurationMs);
+  });
+
+  it('overruns a short deadline by at most one pipelined round trip', async () => {
+    const roundTripMs = 50;
+    const { client, options, deps } = fixture(
+      { databases: { 0: fakeKeys('session:', 20_000) }, msPerCommand: roundTripMs },
+      { maxDurationMs: 400, maxSampledKeys: 1_000, scanCount: 100 },
+    );
+
+    const result = await scanKeySample(client, options, deps);
+
+    expect(result.truncated).toBe(true);
+    expect(result.keys.length).toBeGreaterThan(0);
+    expect(result.keys.length).toBeLessThan(1_000);
+    expect(client.now()).toBeLessThanOrEqual(options.maxDurationMs + roundTripMs);
+    expect(result.warnings.join(' ')).toContain(
+      `Sampled ${result.keys.length.toLocaleString('en-US')} of 1,000 target keys before the 400 ms deadline`,
+    );
+    expect(result.warnings.join(' ')).toContain('Raise --timeout (max 30000)');
+  });
+
+  it('matches a sequential read of the same fake data', async () => {
+    const databases = {
+      0: {
+        'cart:1': { type: 'hash', ttlMs: 30_000, bytes: 2_048 },
+        'gone:1': { type: 'none', bytes: 10 },
+        'session:1': { ttlMs: null, bytes: 64 },
+        'session:2': { ttlMs: -1, bytes: 32 },
+      },
+    };
+    const { client, options, deps } = fixture({ databases });
+    const result = await scanKeySample(client, options, deps);
+
+    const sequential = new FakeRedisCommandClient({ databases });
+    await sequential.select(0);
+    const expected = [];
+    for (const key of ['cart:1', 'gone:1', 'session:1', 'session:2']) {
+      const typeReply = await sequential.type(key);
+      if (isMissingKeyType(typeReply)) {
+        continue;
+      }
+      const ttlMs = await sequential.pttl(key);
+      expected.push({
+        key,
+        db: 0,
+        dataType: normalizeDataType(typeReply),
+        serializedBytes: await sequential.memoryUsage(key, {
+          samples: options.memoryUsageSamples,
+        }),
+        ttlMs: ttlMs === null || ttlMs < 0 ? null : ttlMs,
+      });
+    }
+
+    expect(result.keys).toEqual(expected);
   });
 
   it('handles an empty instance without warnings about a missing sample', async () => {

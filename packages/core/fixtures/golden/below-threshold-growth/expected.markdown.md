@@ -7,15 +7,15 @@
 
 ## Why
 
-Memory grew 9 MiB (+1.1%), below anomaly thresholds (8 MiB and 2%).
+Memory grew 9.0 MB (+1.1%), below anomaly thresholds (8.0 MB and 2%).
 
-Memory grew 9 MiB (+1.1%), below anomaly thresholds (8 MiB and 2%). payload:* contributed the most estimated growth, 10 MiB. Across 2 snapshots from 2026-08-25 10:00 UTC to 2026-08-25 11:00 UTC.
+Memory grew 9.0 MB (+1.1%), below anomaly thresholds (8.0 MB and 2%). payload:* contributed the most estimated growth, 10.0 MB. Across 2 snapshots from 2026-08-25 10:00 UTC to 2026-08-25 11:00 UTC.
 
 **Named cause:** none (unclear evidence)
 
 ## Limitations
 
-**No growth found.** Memory grew 9 MiB (+1.1%), below anomaly thresholds (8 MiB and 2%). payload:* contributed the most estimated growth, 10 MiB. Across 2 snapshots from 2026-08-25 10:00 UTC to 2026-08-25 11:00 UTC.
+**No growth found.** Memory grew 9.0 MB (+1.1%), below anomaly thresholds (8.0 MB and 2%). payload:* contributed the most estimated growth, 10.0 MB. Across 2 snapshots from 2026-08-25 10:00 UTC to 2026-08-25 11:00 UTC.
 
 ## Latest snapshot
 

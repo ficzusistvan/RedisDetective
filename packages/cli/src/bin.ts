@@ -3,12 +3,23 @@
 /**
  * Thin wrapper: the only place that reads `process` and calls `process.exit`. All behaviour lives
  * in `main`, which is a pure-ish function over its context so the CLI can be tested in-process.
+ *
+ * The Node check runs before any import that needs `globalThis.crypto` (Node 18 crashes later
+ * with "Cannot read properties of undefined (reading 'randomUUID')").
  */
 
-import { commandFromArgv } from './command-from-argv.js';
-import { EXIT_CODES } from './exit-codes.js';
-import { loadDotenv } from './load-dotenv.js';
-import { main } from './main.js';
+import { nodeEngineFailure, readPackageEngines } from './node-engine.js';
+
+const nodeFailure = nodeEngineFailure(process.versions.node, readPackageEngines());
+if (nodeFailure !== null) {
+  process.stderr.write(`${nodeFailure}\n`);
+  process.exit(2);
+}
+
+const { commandFromArgv } = await import('./command-from-argv.js');
+const { EXIT_CODES } = await import('./exit-codes.js');
+const { loadDotenv } = await import('./load-dotenv.js');
+const { main } = await import('./main.js');
 
 loadDotenv({ cwd: process.cwd(), env: process.env });
 

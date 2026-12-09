@@ -1,5 +1,6 @@
 import type { KeyPatternStats } from '@redis-detective/core';
 
+import { deploymentWarnings } from './deployment-warning.js';
 import type { HealthCheckReport } from './health-check-report.js';
 import { STRENGTH_LABEL } from './evidence-vocabulary.js';
 import {
@@ -93,7 +94,11 @@ function renderInstanceSection(report: HealthCheckReport): string {
     `${formatCount(memory.evictedKeys, false)} / ${formatCount(memory.expiredKeys, false)}`,
   ]);
 
-  return `${heading('Instance')}\n${renderTable(rows, 'labels')}`;
+  const lines = [heading('Instance'), renderTable(rows, 'labels')];
+  for (const warning of deploymentWarnings(instance.mode)) {
+    lines.push(`! ${warning}`);
+  }
+  return lines.join('\n');
 }
 
 /**

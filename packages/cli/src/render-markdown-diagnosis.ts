@@ -9,6 +9,7 @@ import type {
 import { ANOMALY_METRIC_PHRASE } from '@redis-detective/core';
 
 import { collectSamplingWarnings } from './collect-sampling-warnings.js';
+import { deploymentWarningsFromSnapshots } from './deployment-warning.js';
 import type { DiagnosisReport } from '@redis-detective/core';
 import type { CiGateResult } from '@redis-detective/core';
 import { EVIDENCE_VOCABULARY, STRENGTH_LABEL } from './evidence-vocabulary.js';
@@ -56,6 +57,9 @@ export function renderMarkdownDiagnosis(
 
   if (gate !== null) {
     sections.push(`- **Gate:** ${formatCiGateOutcome(gate)}`);
+  }
+  for (const warning of deploymentWarningsFromSnapshots(report.snapshots)) {
+    sections.push(`- **Note:** ${warning}`);
   }
 
   sections.push('', '## Why', '', report.explanation.headline, '', report.explanation.summary);
@@ -183,8 +187,7 @@ export function renderGateMarkdown(gate: CiGateResult): string {
 
 function renderCause(attribution: PatternAttribution, anomalies: readonly AnomalyEvent[]): string {
   const anomaly = anomalies.find((event) => event.eventId === attribution.anomalyId);
-  const metric =
-    anomaly === undefined ? 'growth' : ANOMALY_METRIC_PHRASE[anomaly.metric];
+  const metric = anomaly === undefined ? 'growth' : ANOMALY_METRIC_PHRASE[anomaly.metric];
   const mechanism = EVIDENCE_VOCABULARY.mechanism[attribution.mechanism];
   const growthBits = [
     attribution.bytesGrowth !== 0 ? formatEstimatedBytes(attribution.bytesGrowth, true) : null,

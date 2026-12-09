@@ -9,6 +9,7 @@ import type {
 import { ANOMALY_METRIC_PHRASE } from '@redis-detective/core';
 
 import { collectSamplingWarnings } from './collect-sampling-warnings.js';
+import { deploymentWarningsFromSnapshots } from './deployment-warning.js';
 import type { DiagnosisReport } from '@redis-detective/core';
 import type { CiGateResult } from '@redis-detective/core';
 import { EVIDENCE_VOCABULARY, STRENGTH_LABEL } from './evidence-vocabulary.js';
@@ -61,7 +62,10 @@ function renderHeader(report: DiagnosisReport): string {
 
   const width = Math.max(...rows.map((row) => (row[0] ?? '').length));
   const lines = rows.map(([label, value]) => `${(label ?? '').padEnd(width)}  ${value ?? ''}`);
-  return ['Redis Memory Diagnosis', ...lines].join('\n');
+  const warnings = deploymentWarningsFromSnapshots(report.snapshots).map(
+    (warning) => `! ${warning}`,
+  );
+  return ['Redis Memory Diagnosis', ...lines, ...warnings].join('\n');
 }
 
 function renderCause(
@@ -70,8 +74,7 @@ function renderCause(
   anomalies: readonly AnomalyEvent[],
 ): string {
   const anomaly = anomalies.find((event) => event.eventId === attribution.anomalyId);
-  const metric =
-    anomaly === undefined ? 'growth' : ANOMALY_METRIC_PHRASE[anomaly.metric];
+  const metric = anomaly === undefined ? 'growth' : ANOMALY_METRIC_PHRASE[anomaly.metric];
   const mechanism = EVIDENCE_VOCABULARY.mechanism[attribution.mechanism];
   const growthBits = [
     attribution.bytesGrowth !== 0 ? formatEstimatedBytes(attribution.bytesGrowth, true) : null,

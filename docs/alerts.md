@@ -7,6 +7,9 @@ alerting (channels, secrets, and history). This repo stays the CLI plus
 `@redis-detective/core`: keep using `watch` / `watch --push` to sample and upload,
 and the one-shot `--fail-on-*` CI exit-code gate (not deprecated).
 
+The deprecated `--alert-*` flags, `test-alert`, and the alert examples are not in the
+default `--help`. They are printed by `--help-all`. The flags still work.
+
 `redis-detective watch` can still notify a team when the same thresholds as the CI
 gate are crossed. That path is a local loop: the CLI posts to endpoints you
 configure. Hosted dashboards and inbox live in the separate private repo

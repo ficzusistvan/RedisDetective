@@ -28,7 +28,7 @@ import type { LlmClient } from '@redis-detective/core';
 import { mkdir, readdir, stat, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
-import { CLI_NAME, CLI_VERSION, HELP_TEXT } from './cli-usage.js';
+import { CLI_NAME, CLI_VERSION, HELP_ALL_TEXT, HELP_TEXT } from './cli-usage.js';
 import {
   TEST_ALERT_DEPRECATION,
   WATCH_CLI_ALERTING_DEPRECATION,
@@ -49,6 +49,7 @@ import type { CliOptions } from './parse-cli-args.js';
 import { StoredSnapshotError } from '@redis-detective/core';
 import { redactRedisUrl } from './redact-redis-url.js';
 import { redisFailureHint } from './redis-error-hints.js';
+import { applyRedisPassword, readPasswordFromStdin } from './redis-url-password.js';
 import { resolveAlertConfig } from './resolve-alert-config.js';
 import { runTestAlert } from './run-test-alert.js';
 import { renderJsonDiagnosis } from './render-json-diagnosis.js';
@@ -126,6 +127,11 @@ export interface MainContext {
    */
   readonly readGhAuthToken?: ReadGhAuthToken;
   /**
+   * Injected so `--password-stdin` does not read the test runner's stdin.
+   * Production reads stdin once. The password is never written to a stream.
+   */
+  readonly readStdinPassword?: () => Promise<string>;
+  /**
    * Injected so a diagnosis can authenticate to GitHub without reaching the network.
    * Production uses `globalThis.fetch`.
    */
@@ -184,6 +190,11 @@ export async function main(context: MainContext): Promise<ExitCode> {
     throw error;
   }
 
+  if (options.helpAll) {
+    streams.writeOut(HELP_ALL_TEXT);
+    return EXIT_CODES.ok;
+  }
+
   if (options.help) {
     streams.writeOut(HELP_TEXT);
     return EXIT_CODES.ok;
@@ -193,6 +204,17 @@ export async function main(context: MainContext): Promise<ExitCode> {
     streams.writeOut(`${CLI_NAME} ${CLI_VERSION}\n`);
     return EXIT_CODES.ok;
   }
+
+  const withPassword = await applyRedisPassword(
+    options,
+    context.env,
+    context.readStdinPassword ?? readPasswordFromStdin,
+  );
+  if (withPassword.ok === false) {
+    streams.writeError(withPassword.message);
+    return EXIT_CODES.usageError;
+  }
+  options = withPassword.options;
 
   if (options.summary && options.outputFormat !== 'text') {
     streams.writeError('--summary applies to text output only.\n');

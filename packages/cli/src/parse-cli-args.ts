@@ -101,7 +101,10 @@ export interface CliOptions {
   /** Override for the push-state file. `null` uses `<snapshots>/.redis-detective-push.json`. */
   readonly pushStateFile: string | null;
   readonly help: boolean;
+  readonly helpAll: boolean;
   readonly version: boolean;
+  /** Read the Redis password from stdin when the URL has none. */
+  readonly passwordStdin: boolean;
   /** Text report shortened to at most 15 lines. Ignored unless output is text. */
   readonly summary: boolean;
 }
@@ -158,7 +161,9 @@ interface MutableCliOptions {
   pushAll: boolean;
   pushStateFile: string | null;
   help: boolean;
+  helpAll: boolean;
   version: boolean;
+  passwordStdin: boolean;
   summary: boolean;
 }
 
@@ -335,7 +340,9 @@ export function parseCliArgs(
     pushAll: false,
     pushStateFile: null,
     help: false,
+    helpAll: false,
     version: false,
+    passwordStdin: false,
     summary: false,
   };
 
@@ -372,6 +379,14 @@ export function parseCliArgs(
       case '-h':
       case '--help':
         options.help = true;
+        break;
+
+      case '--help-all':
+        options.helpAll = true;
+        break;
+
+      case '--password-stdin':
+        options.passwordStdin = true;
         break;
 
       case '-V':

@@ -10,7 +10,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Required check name. Keep this job off a matrix so the name stays `pnpm verify`.
   verify:
+    name: pnpm verify
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -24,3 +26,59 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm verify
+
+  test:
+    name: test (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [20, 22, 24]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.15.0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ matrix.node }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+
+  ttl-drift-smoke:
+    name: TTL drift smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.15.0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 20
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: Seed the good write path
+        run: node examples/ttl-drift-demo/write-keys.mjs --mode good --url redis://127.0.0.1:6379
+      - name: First sample
+        run: node packages/cli/dist/bin.js --url redis://127.0.0.1:6379 --snapshots .redis-detective/smoke --redact-keys
+      - name: Apply the buggy write path
+        run: node examples/ttl-drift-demo/write-keys.mjs --mode buggy --url redis://127.0.0.1:6379
+      - name: Second sample names session:*
+        run: |
+          node packages/cli/dist/bin.js --url redis://127.0.0.1:6379 --snapshots .redis-detective/smoke --redact-keys > report.txt
+          grep -F 'session:*' report.txt

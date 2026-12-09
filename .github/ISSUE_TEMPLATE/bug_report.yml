@@ -1,0 +1,43 @@
+name: Bug report
+description: A redis-detective run did something wrong
+title: '[bug] '
+labels: []
+body:
+  - type: input
+    id: version
+    attributes:
+      label: redis-detective version
+      description: Output of `redis-detective --version`.
+      placeholder: 0.7.2
+    validations:
+      required: true
+  - type: input
+    id: node
+    attributes:
+      label: Node version
+      description: Output of `node --version`.
+      placeholder: v20.18.0
+    validations:
+      required: true
+  - type: input
+    id: server
+    attributes:
+      label: Redis or Valkey version and mode
+      description: Version, and mode (standalone, cluster, replica, or managed service).
+      placeholder: Redis 8.4.0 standalone
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: Command
+      description: The command you ran. Remove passwords from the URL.
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output
+      description: Paste the output of the same command with `--redact-keys`.
+    validations:
+      required: true

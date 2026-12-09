@@ -125,7 +125,7 @@ const publishedPackage = {
   name: PUBLISHED_NAME,
   version: cliPackage.version,
   description:
-    "Find out why a Redis instance's memory grew. Read-only CLI and programmatic API: sample, attribute growth to a key pattern, optional GitHub commit candidates.",
+    'Find out which key pattern made your Redis memory grow, and whether keys stopped expiring — from a read-only, bounded sample. No signup.',
   type: 'module',
   license: publishedLicense,
   main: './index.js',
@@ -152,7 +152,20 @@ const publishedPackage = {
   bugs: {
     url: `${HOMEPAGE}/issues`,
   },
-  keywords: ['redis', 'memory', 'diagnostics', 'cli', 'ttl', 'library'],
+  keywords: [
+    'redis',
+    'memory',
+    'memory-leak',
+    'key-patterns',
+    'ttl',
+    'ttl-drift',
+    'diagnostics',
+    'cli',
+    'library',
+    'devops',
+    'sre',
+    'observability',
+  ],
   publishConfig: {
     access: 'public',
   },

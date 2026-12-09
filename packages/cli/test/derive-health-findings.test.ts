@@ -79,6 +79,8 @@ describe('deriveHealthFindings', () => {
       expect(findings[0]?.kind).toBe('no-ttl-coverage');
       expect(findings[0]?.title).toBe('cart:* never expires');
       expect(findings[0]?.recommendedAction).toContain('SET without EX');
+      expect(findings[0]?.detail).toContain('est.');
+      expect(findings[0]?.detail).not.toMatch(/\.\./);
     });
 
     // The most useful single signal a one-shot health check can produce.

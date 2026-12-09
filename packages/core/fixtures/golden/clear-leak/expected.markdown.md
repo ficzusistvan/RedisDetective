@@ -9,11 +9,11 @@
 
 cart:items:* stopped expiring and accounts for most of the memory growth.
 
-Between 2026-08-25 10:00 UTC and 2026-08-25 13:00 UTC, used memory moved by +24 MiB. cart:items:* accounts for 100% of that growth (keys stopped expiring). See limitations for what this sample could not establish.
+Between 2026-08-25 10:00 UTC and 2026-08-25 13:00 UTC, used memory moved by +24.0 MB. cart:items:* accounts for 100% of that growth (keys stopped expiring). See limitations for what this sample could not establish.
 
 **Named cause:** `cart:items:*` (strong evidence)
 
-cart:items:* grew by +24 MiB (100% of the anomaly) by keys stopped expiring. TTL coverage on that pattern moved from 100% to 0%.
+cart:items:* grew by +24.0 MB (100% of the anomaly) by keys stopped expiring. TTL coverage on that pattern moved from 100% to 0%.
 
 ### What to do
 
@@ -23,39 +23,23 @@ cart:items:* grew by +24 MiB (100% of the anomaly) by keys stopped expiring. TTL
 
 ## Causes
 
-**`cart:items:*`** accounts for 100.0% of the key count growth (strong evidence)
+**`cart:items:*`** accounts for 100.0% of the key count growth and 100.0% of the dataset memory growth (strong evidence)
 
 Mechanism: keys stopped expiring
 
 ~24.0 MB est., +~60,000 keys
 
-- estimated bytes for cart:items:* moved from 31457280 bytes to 56623104 bytes (+80.0%).
+- estimated bytes for cart:items:* moved from 30.0 MB to 54.0 MB (+80.0%).
 
 - estimated key count for cart:items:* moved from 1000 keys to 61000 keys (+6000.0%).
 
-- mean bytes per key for cart:items:* moved from 31457 bytes to 928 bytes (-97.0%).
+- mean bytes per key for cart:items:* moved from 30.7 KB to 928 B (-97.0%).
 
 - Accounts for 100.0% of the key count growth in this window.
 
 - Corroborated by TTL drift on the same pattern.
 
-→ Find what writes this pattern and compare it against a working version. A SET that lost its EX argument, or an EXPIRE call that is no longer reached, grows memory forever and shows up in no error log.
-
-**`cart:items:*`** accounts for 100.0% of the dataset memory growth (strong evidence)
-
-Mechanism: keys stopped expiring
-
-~24.0 MB est., +~60,000 keys
-
-- estimated bytes for cart:items:* moved from 31457280 bytes to 56623104 bytes (+80.0%).
-
-- estimated key count for cart:items:* moved from 1000 keys to 61000 keys (+6000.0%).
-
-- mean bytes per key for cart:items:* moved from 31457 bytes to 928 bytes (-97.0%).
-
 - Accounts for 100.0% of the dataset memory growth in this window.
-
-- Corroborated by TTL drift on the same pattern.
 
 → Find what writes this pattern and compare it against a working version. A SET that lost its EX argument, or an EXPIRE call that is no longer reached, grows memory forever and shows up in no error log.
 
@@ -68,7 +52,7 @@ Mechanism: keys stopped expiring
 
 **Memory grew steadily** (strong evidence)
 
-- dataset memory moved from 60397978 bytes to 83047219 bytes (+37.5%).
+- dataset memory moved from 57.6 MB to 79.2 MB (+37.5%).
 - key count moved from 10000 keys to 70000 keys (+600.0%).
 - dataset memory rose in every one of the 3 intervals between 4 consecutive snapshots, so this is a sustained trend rather than a single jump.
 

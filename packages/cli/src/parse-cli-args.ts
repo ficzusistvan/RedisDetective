@@ -102,6 +102,8 @@ export interface CliOptions {
   readonly pushStateFile: string | null;
   readonly help: boolean;
   readonly version: boolean;
+  /** Text report shortened to at most 15 lines. Ignored unless output is text. */
+  readonly summary: boolean;
 }
 
 export class CliUsageError extends Error {
@@ -157,6 +159,7 @@ interface MutableCliOptions {
   pushStateFile: string | null;
   help: boolean;
   version: boolean;
+  summary: boolean;
 }
 
 function parsePositiveInteger(flag: string, raw: string): number {
@@ -333,6 +336,7 @@ export function parseCliArgs(
     pushStateFile: null,
     help: false,
     version: false,
+    summary: false,
   };
 
   const takeValue = (
@@ -378,6 +382,10 @@ export function parseCliArgs(
       case '--json':
         options.jsonFlagSeen = true;
         options.outputFormat = 'json';
+        break;
+
+      case '--summary':
+        options.summary = true;
         break;
 
       case '--format': {

@@ -412,6 +412,26 @@ describe('main', () => {
       expect(result.err).toBe('');
     });
 
+    it('prints a short text summary and leaves the default report long', async () => {
+      const store = () => createMemorySnapshotStore(leakingSnapshots());
+      const summary = await run(['--snapshots', './snaps', '--summary'], {
+        openSnapshotStore: store,
+      });
+      const full = await run(['--snapshots', './snaps'], { openSnapshotStore: store });
+
+      expect(summary.exitCode).toBe(EXIT_CODES.ok);
+      expect(summary.out.trim().split('\n').length).toBeLessThanOrEqual(15);
+      expect(summary.out).toContain('cart:items:*');
+      expect(summary.out.length).toBeLessThan(full.out.length);
+      expect(full.out).toContain('Causes');
+
+      const refused = await run(['--snapshots', './snaps', '--summary', '--json'], {
+        openSnapshotStore: store,
+      });
+      expect(refused.exitCode).toBe(EXIT_CODES.usageError);
+      expect(refused.err).toContain('--summary applies to text output only');
+    });
+
     it('writes Markdown on --format markdown and never prints example keys', async () => {
       const result = await run(['--snapshots', './snaps', '--format', 'markdown'], {
         openSnapshotStore: () => createMemorySnapshotStore(leakingSnapshots()),

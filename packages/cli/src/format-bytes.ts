@@ -41,6 +41,33 @@ export function formatCount(count: number, isEstimate: boolean): string {
   return isEstimate ? `~${rendered}` : rendered;
 }
 
+/**
+ * Rewrites raw byte counts and MiB/KiB magnitudes into the same MB/KB family as `formatBytes`.
+ *
+ * Evidence observations keep raw bytes so JSON stays checkable against INFO. Human reports
+ * should not mix `7734695 bytes` with `MB`.
+ */
+export function humanizeByteQuantities(text: string): string {
+  const withRaw = text.replace(/(?<![\w.])(\d+) bytes\b/g, (_match, digits: string) =>
+    formatBytes(Number(digits)),
+  );
+  return withRaw.replace(
+    /(\d+(?:\.\d+)?) (KiB|MiB|GiB|TiB)\b/g,
+    (_match, digits: string, unit: string) => {
+      const value = Number(digits);
+      const multiplier =
+        unit === 'TiB' ? 1024 ** 4 : unit === 'GiB' ? 1024 ** 3 : unit === 'MiB' ? 1024 ** 2 : 1024;
+      return formatBytes(value * multiplier);
+    },
+  );
+}
+
+/** Adds a full stop only when the sentence does not already end with one (`est.` must not become `est..`). */
+export function finishSentence(text: string): string {
+  const trimmed = text.trimEnd();
+  return /[.!?]$/.test(trimmed) ? trimmed : `${trimmed}.`;
+}
+
 export function formatPercent(fraction: number): string {
   return `${(fraction * 100).toFixed(1)}%`;
 }

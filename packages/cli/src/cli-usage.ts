@@ -73,6 +73,9 @@ Options
   -u, --url <url>         Redis connection URL. Defaults to $REDIS_URL.
       --json              Emit a machine-readable JSON report instead of text.
                           Same as --format json.
+      --summary           Text only, at most 15 lines: headline, top 3 patterns,
+                          a named cause when there is one, and one next step.
+                          The default report is unchanged.
       --format <name>     text (default), json, or markdown. Markdown is for GitHub
                           job summaries and PR comments; it never prints example keys.
       --write-json <file> Also write the JSON report to a file. Stdout still follows

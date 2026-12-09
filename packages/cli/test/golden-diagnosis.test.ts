@@ -52,10 +52,9 @@ function loadExpectedMarkdown(caseName: string): string {
   return readFileSync(join(goldenRoot, caseName, 'expected.markdown.md'), 'utf8');
 }
 
-function stripVolatile(diagnosis: DiagnosisJson): Omit<
-  DiagnosisJson,
-  'storeLocation' | 'target' | 'savedLocation'
-> {
+function stripVolatile(
+  diagnosis: DiagnosisJson,
+): Omit<DiagnosisJson, 'storeLocation' | 'target' | 'savedLocation'> {
   const { storeLocation: _s, target: _t, savedLocation: _l, ...rest } = diagnosis;
   return rest;
 }
@@ -144,6 +143,15 @@ describe('CLI golden diagnosis', () => {
 
       expect(text).toBe(normalizeProse(loadExpectedText(caseName), caseName));
       expect(markdown).toBe(normalizeProse(loadExpectedMarkdown(caseName), caseName));
+      // "..." is the only doubled dot allowed, and only when listed here.
+      const allowedEllipses: readonly string[] = [];
+      for (const prose of [text, markdown]) {
+        let scanned = prose;
+        for (const allowed of allowedEllipses) {
+          scanned = scanned.split(allowed).join('');
+        }
+        expect(scanned).not.toMatch(/\.\./);
+      }
       expect(text).not.toMatch(/\/Users\//);
       expect(text).not.toMatch(/\/home\//);
       expect(markdown).not.toMatch(/\/Users\//);

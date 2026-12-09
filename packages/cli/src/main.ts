@@ -57,6 +57,7 @@ import { renderMarkdownDiagnosis } from './render-markdown-diagnosis.js';
 import { renderMarkdownReport } from './render-markdown-report.js';
 import { renderTextDiagnosis } from './render-text-diagnosis.js';
 import { renderTextReport } from './render-text-report.js';
+import { renderDiagnosisSummary, renderHealthSummary } from './render-text-summary.js';
 import { runDiagnosis } from './run-diagnosis.js';
 import type { RunDiagnosisRequest } from './run-diagnosis.js';
 import { runHealthCheck } from './run-health-check.js';
@@ -193,6 +194,11 @@ export async function main(context: MainContext): Promise<ExitCode> {
     return EXIT_CODES.ok;
   }
 
+  if (options.summary && options.outputFormat !== 'text') {
+    streams.writeError('--summary applies to text output only.\n');
+    return EXIT_CODES.usageError;
+  }
+
   if (options.command === 'watch') {
     return runWatchCommand(context, options);
   }
@@ -291,7 +297,9 @@ async function runHealthCheckCommand(
         ? renderJsonReport(report)
         : options.outputFormat === 'markdown'
           ? renderMarkdownReport(report)
-          : renderTextReport(report);
+          : options.summary
+            ? renderHealthSummary(report)
+            : renderTextReport(report);
     streams.writeOut(rendered);
     await writeJsonSideChannel(options.writeJsonPath, renderJsonReport(report));
     return EXIT_CODES.ok;
@@ -806,7 +814,7 @@ async function writeDiagnosis(
           warnOnly: options.warnOnly,
         })
       : null;
-    streams.writeOut(renderDiagnosis(options.outputFormat, report, gate));
+    streams.writeOut(renderDiagnosis(options.outputFormat, report, gate, options.summary));
     await writeJsonSideChannel(options.writeJsonPath, renderJsonDiagnosis(report, gate));
     if (gate?.outcome === 'fail') {
       return EXIT_CODES.thresholdExceeded;
@@ -828,6 +836,7 @@ function renderDiagnosis(
   format: CliOptions['outputFormat'],
   report: Parameters<typeof renderTextDiagnosis>[0],
   gate: CiGateResult | null,
+  summary: boolean,
 ): string {
   switch (format) {
     case 'json':
@@ -835,7 +844,7 @@ function renderDiagnosis(
     case 'markdown':
       return renderMarkdownDiagnosis(report, gate);
     case 'text':
-      return renderTextDiagnosis(report, gate);
+      return summary ? renderDiagnosisSummary(report) : renderTextDiagnosis(report, gate);
   }
 }
 

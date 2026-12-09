@@ -3,6 +3,9 @@ import type { RedisCommandClient } from '@redis-detective/sampler';
 import { createRedisClient } from './create-redis-client.js';
 import type { RedisConnection } from './create-redis-client.js';
 
+export { redisFailureHint } from './redis-error-hints.js';
+export type { RedisFailureHint } from './redis-error-hints.js';
+
 /** Same budget the CLI uses for opening a socket. Not a sampling bound. */
 export const DEFAULT_CONNECT_TIMEOUT_MS = 5_000;
 

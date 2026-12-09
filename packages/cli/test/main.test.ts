@@ -29,6 +29,7 @@ import { createMemoryAlertStateStore } from '@redis-detective/alerts';
 import { GitHubApiError } from '@redis-detective/github-integration';
 import type { GitHubFetch } from '@redis-detective/github-integration';
 import { SAMPLER_DEFAULTS, SAMPLER_HARD_LIMITS } from '@redis-detective/sampler';
+import type { RedisCommandClient } from '@redis-detective/sampler';
 import { leakingSnapshots } from './helpers/leaking-snapshots.js';
 import { patternFixture, snapshotFixture } from './helpers/snapshot-builder.js';
 import { fakeGitHubCommitSource, rawCommit } from './helpers/fake-github-commit-source.js';
@@ -1112,8 +1113,84 @@ describe('main', () => {
       expect(closed).toBe(true);
       expect(result).toBeInstanceOf(Error);
     });
+
+    it('adds a NOAUTH hint and keeps the password out of the error', async () => {
+      const result = await run(['--url', 'redis://:sup3rs3cret@localhost:6379'], {
+        connect: () => Promise.reject(new RedisConnectionError('NOAUTH Authentication required.')),
+      });
+
+      expect(result.exitCode).toBe(EXIT_CODES.connectionError);
+      expect(result.err).toContain('Could not connect to');
+      expect(result.err).toContain('redis://:PASSWORD@host:6379');
+      expect(result.err).not.toContain('sup3rs3cret');
+    });
+
+    it('maps NOPERM to exit 3 and names the commands the tool needs', async () => {
+      const result = await run(['--url', 'redis://localhost:6379'], {
+        connect: () =>
+          Promise.resolve({
+            client: rejectingClient(
+              "NOPERM this user has no permissions to run the 'select' command",
+            ),
+            close: () => Promise.resolve(),
+          }),
+      });
+
+      expect(result.exitCode).toBe(EXIT_CODES.connectionError);
+      expect(result.err).toContain('NOPERM');
+      expect(result.err).toContain('+memory|usage');
+      expect(result.err).toContain('HELLO');
+    });
+
+    it('maps a bad database index to exit 2', async () => {
+      const result = await run(['--url', 'redis://localhost:6379', '--databases', '99'], {
+        connect: () =>
+          Promise.resolve({
+            client: rejectingClient('ERR DB index is out of range'),
+            close: () => Promise.resolve(),
+          }),
+      });
+
+      expect(result.exitCode).toBe(EXIT_CODES.usageError);
+      expect(result.err).toContain('does not exist on this server');
+    });
+
+    it('exits 2 when --snapshots has no directory and no --url', async () => {
+      const missing = join(tmpdir(), 'redis-detective-missing-snapshots');
+      const result = await run(['--snapshots', missing]);
+
+      expect(result.exitCode).toBe(EXIT_CODES.usageError);
+      expect(result.err).toContain(`No snapshot directory at ${missing}`);
+      expect(result.err).toContain('Run with --url first');
+    });
+
+    it('says when the snapshot directory has no snapshot files', async () => {
+      const directory = await mkdtemp(join(tmpdir(), 'redis-detective-empty-'));
+      try {
+        const result = await run(['--snapshots', directory]);
+
+        expect(result.exitCode).toBe(EXIT_CODES.usageError);
+        expect(result.err).toContain('No snapshot files (*.snapshot.json)');
+      } finally {
+        await rm(directory, { recursive: true, force: true });
+      }
+    });
   });
 });
+
+function rejectingClient(message: string): RedisCommandClient {
+  const fail = (): Promise<never> => Promise.reject(new Error(message));
+  return {
+    info: fail,
+    select: () => Promise.resolve(),
+    dbSize: () => Promise.resolve(0),
+    scan: () => Promise.resolve({ cursor: '0', keys: [] }),
+    type: () => Promise.resolve('none'),
+    pttl: () => Promise.resolve(null),
+    memoryUsage: () => Promise.resolve(null),
+    probeKeys: () => Promise.resolve([]),
+  };
+}
 
 const MIB = 1024 * 1024;
 

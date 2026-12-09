@@ -1,7 +1,17 @@
 import type { RedisCommandClient } from './redis-command-client.js';
 import type { ResolvedSamplerOptions } from './sampler-options.js';
+import { SAMPLER_HARD_LIMITS } from './sampler-options.js';
 import type { SampledKey } from './sampled-key.js';
 import { isMissingKeyType, normalizeDataType } from './normalize-data-type.js';
+
+/**
+ * Keys inspected in one pipelined round trip.
+ *
+ * SCAN's COUNT is only a hint, and a latent link makes each round trip expensive. Capping the
+ * batch keeps one slow pipeline from walking the rest of the deadline: the overrun is one batch,
+ * not one command per key.
+ */
+export const SCAN_PROBE_BATCH_CAP = 100;
 
 export interface ScanKeySampleResult {
   readonly keys: readonly SampledKey[];
@@ -62,8 +72,10 @@ function resolveKeyBudget(keyspaceSize: number, options: ResolvedSamplerOptions)
 /**
  * Collects a bounded, randomized sample of keys with their type, TTL and size.
  *
- * Every one of the four bounds is load-bearing and all four are re-checked on every iteration of
- * the scan loop — see this package's AGENTS.md. In particular a small `scanCount` with unbounded
+ * Every one of the four bounds is load-bearing. The key ceiling, pass ceiling, sample rate and
+ * deadline are re-checked between batches — see this package's AGENTS.md. A batch is at most
+ * `SCAN_PROBE_BATCH_CAP` keys and never larger than the keys still allowed, and `TYPE` / `PTTL` /
+ * `MEMORY USAGE` for that batch go out together. In particular a small `scanCount` with unbounded
  * passes still walks the entire key space, so the pass ceiling is not optional. The clock and the
  * randomness source are injected so the bound assertions in the tests are deterministic.
  *
@@ -95,23 +107,40 @@ export async function scanKeySample(
 
   const budget = resolveKeyBudget(keyspaceSize, options);
 
-  const readMemoryUsage = async (key: string): Promise<number | null> => {
+  const noteMemoryBlocked = (): void => {
     if (!memoryUsageAvailable) {
-      return null;
+      return;
     }
-    try {
-      return await client.memoryUsage(key, { samples: options.memoryUsageSamples });
-    } catch {
-      // Blocked or unsupported. Stop asking rather than failing once per key.
-      memoryUsageAvailable = false;
-      warnings.push(
-        'MEMORY USAGE is unavailable on this instance, so per-pattern byte figures are omitted.',
-      );
-      return null;
-    }
+    memoryUsageAvailable = false;
+    warnings.push(
+      'MEMORY USAGE is unavailable on this instance, so per-pattern byte figures are omitted.',
+    );
   };
 
-  for (const db of options.databases) {
+  const stopForDeadline = (): void => {
+    if (truncated) {
+      return;
+    }
+    truncated = true;
+    const sampled = collected.length.toLocaleString('en-US');
+    const target = budget.total.toLocaleString('en-US');
+    warnings.push(
+      `Sampled ${sampled} of ${target} target keys before the ${String(options.maxDurationMs)} ms deadline; figures are thin. Raise --timeout (max ${String(SAMPLER_HARD_LIMITS.maxDurationMs)}) or run closer to Redis.`,
+    );
+  };
+
+  const stopForPassCeiling = (): void => {
+    if (truncated) {
+      return;
+    }
+    truncated = true;
+    warnings.push(`Sampling stopped after the ${String(options.maxScanPasses)}-pass ceiling.`);
+  };
+
+  databases: for (const db of options.databases) {
+    if (truncated) {
+      break;
+    }
     const dbSize = dbSizes.get(db) ?? 0;
     if (dbSize === 0 || budget.total === 0) {
       continue;
@@ -132,40 +161,73 @@ export async function scanKeySample(
 
     while (dbCollected < dbBudget) {
       if (deps.now() >= deadline) {
-        truncated = true;
-        warnings.push(`Sampling stopped after ${options.maxDurationMs}ms deadline.`);
-        break;
+        stopForDeadline();
+        break databases;
       }
       if (scanPasses >= options.maxScanPasses) {
-        truncated = true;
-        warnings.push(`Sampling stopped after the ${options.maxScanPasses}-pass ceiling.`);
-        break;
+        stopForPassCeiling();
+        break databases;
       }
 
-      const response = await client.scan({ cursor, count: options.scanCount });
+      const room = dbBudget - dbCollected;
+      const response = await client.scan({
+        cursor,
+        count: Math.min(options.scanCount, room, SCAN_PROBE_BATCH_CAP),
+      });
       scanPasses += 1;
 
-      for (const key of response.keys) {
-        if (dbCollected >= dbBudget) {
-          break;
+      // COUNT is a hint. Slice whatever came back so one reply cannot exceed the key budget or
+      // the per-batch cap, and re-check the deadline before each slice.
+      let offset = 0;
+      while (offset < response.keys.length && dbCollected < dbBudget) {
+        if (deps.now() >= deadline) {
+          stopForDeadline();
+          break databases;
         }
 
-        const typeReply = await client.type(key);
-        // The key expired between SCAN and TYPE. Skipping keeps it out of the sample rather than
-        // recording a zero-byte key that never really existed.
-        if (isMissingKeyType(typeReply)) {
-          continue;
-        }
+        const batchSize = Math.min(
+          SCAN_PROBE_BATCH_CAP,
+          dbBudget - dbCollected,
+          response.keys.length - offset,
+        );
+        const batch = response.keys.slice(offset, offset + batchSize);
+        offset += batch.length;
 
-        const ttlMs = await client.pttl(key);
-        collected.push({
-          key,
-          db,
-          dataType: normalizeDataType(typeReply),
-          serializedBytes: await readMemoryUsage(key),
-          ttlMs: ttlMs === null || ttlMs < 0 ? null : ttlMs,
+        const probes = await client.probeKeys(batch, {
+          samples: options.memoryUsageSamples,
+          includeMemory: memoryUsageAvailable,
         });
-        dbCollected += 1;
+
+        for (let index = 0; index < probes.length; index += 1) {
+          const probe = probes[index];
+          const key = batch[index];
+          if (probe === undefined || key === undefined) {
+            continue;
+          }
+          if (probe.memoryFailed) {
+            noteMemoryBlocked();
+          }
+          // The key expired between SCAN and TYPE. Skipping keeps it out of the sample rather than
+          // recording a zero-byte key that never really existed.
+          if (isMissingKeyType(probe.type)) {
+            continue;
+          }
+          if (dbCollected >= dbBudget) {
+            break;
+          }
+          collected.push({
+            key,
+            db,
+            dataType: normalizeDataType(probe.type),
+            serializedBytes: probe.memoryFailed ? null : probe.serializedBytes,
+            ttlMs: probe.ttlMs,
+          });
+          dbCollected += 1;
+        }
+      }
+
+      if (truncated) {
+        break databases;
       }
 
       if (response.cursor === '0') {

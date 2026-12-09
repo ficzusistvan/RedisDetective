@@ -1,4 +1,6 @@
 import type {
+  KeyProbeRequest,
+  KeyProbeResult,
   MemoryUsageRequest,
   RedisCommandClient,
   ScanRequest,
@@ -58,6 +60,15 @@ export const DEFAULT_FAKE_INFO = [
  */
 export class FakeRedisCommandClient implements RedisCommandClient {
   readonly issuedCommands: string[] = [];
+
+  /**
+   * Largest number of commands a single `probeKeys` call put in flight together.
+   * A pipelined batch is greater than 1; a sequential per-key loop stays at 1.
+   */
+  maxInFlight = 0;
+
+  /** Key counts passed to `probeKeys`, so tests can assert the per-batch cap. */
+  readonly probeBatchSizes: number[] = [];
 
   private readonly options: FakeRedisOptions;
 
@@ -142,6 +153,44 @@ export class FakeRedisCommandClient implements RedisCommandClient {
       return Promise.reject(new Error("ERR unknown command 'MEMORY'"));
     }
     return Promise.resolve(this.databases[this.selectedDb]?.[key]?.bytes ?? 100);
+  }
+
+  /**
+   * One round trip for the whole batch. The clock advances by `msPerCommand` once, not per key,
+   * which is what a pipeline costs on a latent link.
+   */
+  probeKeys(keys: readonly string[], request: KeyProbeRequest): Promise<readonly KeyProbeResult[]> {
+    const commandsPerKey = request.includeMemory ? 3 : 2;
+    this.maxInFlight = Math.max(this.maxInFlight, Math.max(1, keys.length * commandsPerKey));
+    this.probeBatchSizes.push(keys.length);
+
+    const results: KeyProbeResult[] = [];
+    for (const key of keys) {
+      this.issuedCommands.push(`TYPE ${key}`);
+      this.issuedCommands.push(`PTTL ${key}`);
+      const entry = this.databases[this.selectedDb]?.[key];
+      const type = entry === undefined ? 'none' : (entry.type ?? 'string');
+      const ttlMs = entry?.ttlMs ?? null;
+      let serializedBytes: number | null = null;
+      let memoryFailed = false;
+      if (request.includeMemory) {
+        this.issuedCommands.push(`MEMORY USAGE ${key} SAMPLES ${request.samples}`);
+        if (this.options.memoryUsageBlocked === true) {
+          memoryFailed = true;
+        } else {
+          serializedBytes = entry?.bytes ?? 100;
+        }
+      }
+      results.push({
+        type,
+        ttlMs: ttlMs === null || ttlMs < 0 ? null : ttlMs,
+        serializedBytes,
+        memoryFailed,
+      });
+    }
+
+    this.elapsedMs += this.options.msPerCommand ?? 0;
+    return Promise.resolve(results);
   }
 }
 

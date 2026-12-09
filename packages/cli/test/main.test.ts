@@ -1100,6 +1100,7 @@ describe('main', () => {
               type: () => Promise.resolve('none'),
               pttl: () => Promise.resolve(null),
               memoryUsage: () => Promise.resolve(null),
+              probeKeys: () => Promise.resolve([]),
             },
             close: () => {
               closed = true;

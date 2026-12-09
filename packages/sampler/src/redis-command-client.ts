@@ -16,6 +16,27 @@ export interface MemoryUsageRequest {
 }
 
 /**
+ * One round trip of `TYPE`, `PTTL`, and optionally `MEMORY USAGE` for keys already chosen by SCAN.
+ *
+ * `includeMemory` is false after `MEMORY USAGE` has been found blocked, so later batches do not
+ * keep asking.
+ */
+export interface KeyProbeRequest extends MemoryUsageRequest {
+  readonly includeMemory: boolean;
+}
+
+/** Replies for one key inside a `probeKeys` batch. Order matches the request. */
+export interface KeyProbeResult {
+  readonly type: string;
+  /** `null` when the key has no expiry or no longer exists. */
+  readonly ttlMs: number | null;
+  /** `null` when the key vanished or `MEMORY USAGE` was not available. */
+  readonly serializedBytes: number | null;
+  /** True when `MEMORY USAGE` was sent for this key and the server rejected it. */
+  readonly memoryFailed: boolean;
+}
+
+/**
  * The only Redis surface the sampler is allowed to touch.
  *
  * This interface is intentionally narrow: it is the type-level expression of the safety rule in
@@ -39,7 +60,7 @@ export interface RedisCommandClient {
   /** `SCAN cursor COUNT n [TYPE t]` — cursor-bounded, never called without a cap on passes. */
   scan(request: ScanRequest): Promise<ScanResponse>;
 
-  /** `TYPE key` — O(1), one sampled key at a time. */
+  /** `TYPE key` — O(1). Sampling uses `probeKeys` so a batch shares one round trip. */
   type(key: string): Promise<string>;
 
   /** `PTTL key` — O(1). Returns `null` when the key has no expiry. */
@@ -50,4 +71,12 @@ export interface RedisCommandClient {
    * Legal only for keys already chosen by the bounded sample. Returns `null` if the key vanished.
    */
   memoryUsage(key: string, request: MemoryUsageRequest): Promise<number | null>;
+
+  /**
+   * Pipelines `TYPE`, `PTTL`, and optionally `MEMORY USAGE` for every key in one round trip.
+   *
+   * node-redis pipelines commands issued together on one connection. The batch is the unit the
+   * sampler's deadline can overrun by: one of these calls, not one command per key.
+   */
+  probeKeys(keys: readonly string[], request: KeyProbeRequest): Promise<readonly KeyProbeResult[]>;
 }

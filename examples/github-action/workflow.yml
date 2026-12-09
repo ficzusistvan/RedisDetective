@@ -44,18 +44,16 @@ jobs:
           REDIS_URL: redis://127.0.0.1:6379
         run: node examples/ttl-drift-demo/write-keys.mjs --mode good --url "$REDIS_URL"
 
-      # Pin a release. A moving `v0` tag is planned; this file does not create tags.
+      # @v0 tracks the latest 0.x release. Pin @v0.7.2 to stay on this release.
       - name: Capture baseline
-        uses: ficzusistvan/RedisDetective@v0.7.2
+        uses: ficzusistvan/RedisDetective@v0
         with:
           redis-url: redis://127.0.0.1:6379
           snapshots-dir: .redis-detective/snapshots
           comment: 'false'
-          # Until a release is tagged, this repo should pass the built CLI:
-          # cli-command: node packages/cli/dist/bin.js
 
       - name: Compare after the next change
-        uses: ficzusistvan/RedisDetective@v0.7.2
+        uses: ficzusistvan/RedisDetective@v0
         with:
           redis-url: redis://127.0.0.1:6379
           snapshots-dir: .redis-detective/snapshots

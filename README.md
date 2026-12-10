@@ -13,7 +13,10 @@ Source-available ([FSL-1.1-Apache-2.0](LICENSE)), not OSI open source: free to u
 
 Start Redis, seed a write path that sets TTLs, sample, drop the TTLs, sample again.
 
+The seed script lives in this repository, so start by cloning it. Docker and Node 20.11 or newer are required.
+
 ```bash
+git clone https://github.com/ficzusistvan/RedisDetective && cd RedisDetective
 docker run --rm -d --name redis-detective-demo -p 6379:6379 redis:7-alpine
 node examples/ttl-drift-demo/write-keys.mjs --mode good --url redis://127.0.0.1:6379
 npx redis-detective --url redis://127.0.0.1:6379 --snapshots ./snaps --redact-keys

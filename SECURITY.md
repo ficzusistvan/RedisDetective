@@ -3,7 +3,7 @@
 Report a vulnerability privately. Do not open a public issue for it.
 
 1. [GitHub private vulnerability reporting](https://github.com/ficzusistvan/RedisDetective/security/advisories/new) on this repository.
-2. Email: TODO: replace with the maintainer's email.
+2. Email: istvan@gmail.com
 
 Response target: 7 days to acknowledge.
 

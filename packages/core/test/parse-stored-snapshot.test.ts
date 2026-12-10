@@ -21,6 +21,35 @@ describe('parseStoredSnapshot', () => {
     expect(parseStoredSnapshot(stored(serializeSnapshot(snapshot)), location)).toEqual(snapshot);
   });
 
+  it('round-trips an old snapshot file that has no serverName', () => {
+    const snapshot = snapshotFixture();
+    const serialized = serializeSnapshot(snapshot);
+    expect(serialized.instance).not.toHaveProperty('serverName');
+
+    const parsed = parseStoredSnapshot(stored(serialized), location);
+
+    expect(parsed.instance).not.toHaveProperty('serverName');
+    expect(parsed).toEqual(snapshot);
+  });
+
+  it('round-trips a snapshot that records serverName valkey', () => {
+    const base = snapshotFixture();
+    const snapshot = snapshotFixture({
+      instance: {
+        ...base.instance,
+        redisVersion: '8.1.1',
+        mode: 'cluster',
+        role: 'master',
+        serverName: 'valkey',
+      },
+    });
+    const serialized = serializeSnapshot(snapshot);
+
+    expect(serialized.instance.serverName).toBe('valkey');
+    expect(serialized.instance.redisVersion).toBe('8.1.1');
+    expect(parseStoredSnapshot(stored(serialized), location)).toEqual(snapshot);
+  });
+
   it('keeps a missing memory total as null', () => {
     const snapshot = snapshotFixture({
       memory: {

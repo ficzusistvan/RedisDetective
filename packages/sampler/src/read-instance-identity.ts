@@ -7,17 +7,41 @@ import type {
 import type { RedisInfoFields } from './parse-redis-info.js';
 import { readNumericField, readStringField } from './parse-redis-info.js';
 
-function readMode(fields: RedisInfoFields): RedisDeploymentMode {
-  switch (readStringField(fields, 'redis_mode')) {
+function readDeploymentMode(raw: string | null): RedisDeploymentMode | null {
+  switch (raw) {
     case 'standalone':
       return 'standalone';
     case 'cluster':
       return 'cluster';
     case 'sentinel':
       return 'sentinel';
+    case null:
+      return null;
     default:
       return 'unknown';
   }
+}
+
+function readMode(fields: RedisInfoFields): RedisDeploymentMode {
+  const fromRedisMode = readDeploymentMode(readStringField(fields, 'redis_mode'));
+  if (fromRedisMode !== null) {
+    return fromRedisMode;
+  }
+  return readDeploymentMode(readStringField(fields, 'server_mode')) ?? 'unknown';
+}
+
+function readServerName(fields: RedisInfoFields): 'valkey' | undefined {
+  return readStringField(fields, 'server_name') === 'valkey' ? 'valkey' : undefined;
+}
+
+function readProductVersion(fields: RedisInfoFields, serverName: 'valkey' | undefined): string {
+  if (serverName === 'valkey') {
+    const valkeyVersion = readStringField(fields, 'valkey_version');
+    if (valkeyVersion !== null) {
+      return valkeyVersion;
+    }
+  }
+  return readStringField(fields, 'redis_version') ?? 'unknown';
 }
 
 function readRole(fields: RedisInfoFields): RedisRole {
@@ -41,9 +65,9 @@ function readRole(fields: RedisInfoFields): RedisRole {
  */
 export function readInstanceIdentity(fields: RedisInfoFields): RedisInstanceIdentity {
   const maxmemoryBytes = readNumericField(fields, 'maxmemory');
-
-  return {
-    redisVersion: readStringField(fields, 'redis_version') ?? 'unknown',
+  const serverName = readServerName(fields);
+  const identity: RedisInstanceIdentity = {
+    redisVersion: readProductVersion(fields, serverName),
     mode: readMode(fields),
     role: readRole(fields),
     // Redis reports `maxmemory:0` when no ceiling is configured, which is not a real limit.
@@ -51,4 +75,10 @@ export function readInstanceIdentity(fields: RedisInfoFields): RedisInstanceIden
     maxmemoryPolicy: readStringField(fields, 'maxmemory_policy') ?? 'unknown',
     uptimeSeconds: readNumericField(fields, 'uptime_in_seconds') ?? 0,
   };
+
+  if (serverName === undefined) {
+    return identity;
+  }
+
+  return { ...identity, serverName };
 }

@@ -36,7 +36,9 @@ describe('snapshot-file.schema.json', () => {
   it('accepts every golden version-1 fixture that parseStoredSnapshot accepts', () => {
     for (const caseName of readdirSync(goldenRoot)) {
       const snapsDir = join(goldenRoot, caseName, 'snapshots');
-      for (const name of readdirSync(snapsDir).filter((entry) => entry.endsWith('.snapshot.json'))) {
+      for (const name of readdirSync(snapsDir).filter((entry) =>
+        entry.endsWith('.snapshot.json'),
+      )) {
         const location = join(snapsDir, name);
         const contents = JSON.parse(readFileSync(location, 'utf8')) as unknown;
         expect(parseStoredSnapshot(contents, location).snapshotId.length).toBeGreaterThan(0);
@@ -71,5 +73,32 @@ describe('snapshot-file.schema.json', () => {
 
   it('documents the current write version as 1', () => {
     expect(SNAPSHOT_FILE_SCHEMA_VERSION).toBe(1);
+  });
+
+  it('accepts a version-1 file with or without optional serverName', () => {
+    const without = {
+      schemaVersion: SNAPSHOT_FILE_SCHEMA_VERSION,
+      snapshot: serializeSnapshot(snapshotFixture()),
+    };
+    expect(without.snapshot.instance).not.toHaveProperty('serverName');
+    expect(validate(without), JSON.stringify(validate.errors)).toBe(true);
+
+    const base = snapshotFixture();
+    const withValkey = {
+      schemaVersion: SNAPSHOT_FILE_SCHEMA_VERSION,
+      snapshot: serializeSnapshot(
+        snapshotFixture({
+          instance: {
+            ...base.instance,
+            redisVersion: '8.1.1',
+            serverName: 'valkey',
+          },
+        }),
+      ),
+    };
+    expect(validate(withValkey), JSON.stringify(validate.errors)).toBe(true);
+    expect(parseStoredSnapshot(withValkey, 'valkey.snapshot.json').instance.serverName).toBe(
+      'valkey',
+    );
   });
 });

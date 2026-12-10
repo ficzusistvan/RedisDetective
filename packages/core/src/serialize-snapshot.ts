@@ -1,4 +1,4 @@
-import type { RedisSnapshot } from '@redis-detective/core-types';
+import type { RedisInstanceIdentity, RedisSnapshot } from '@redis-detective/core-types';
 
 /**
  * Rebuilds a snapshot as a JSON-safe object with a stable key order.
@@ -7,18 +7,28 @@ import type { RedisSnapshot } from '@redis-detective/core-types';
  * files, so the three cannot drift apart. Extra internal fields cannot leak just by being added
  * to `RedisSnapshot`.
  */
+function serializeInstance(instance: RedisInstanceIdentity): RedisInstanceIdentity {
+  const serialized: RedisInstanceIdentity = {
+    redisVersion: instance.redisVersion,
+    mode: instance.mode,
+    role: instance.role,
+    maxmemoryBytes: instance.maxmemoryBytes,
+    maxmemoryPolicy: instance.maxmemoryPolicy,
+    uptimeSeconds: instance.uptimeSeconds,
+  };
+
+  if (instance.serverName === undefined) {
+    return serialized;
+  }
+
+  return { ...serialized, serverName: instance.serverName };
+}
+
 export function serializeSnapshot(snapshot: RedisSnapshot): RedisSnapshot {
   return {
     snapshotId: snapshot.snapshotId,
     capturedAt: snapshot.capturedAt,
-    instance: {
-      redisVersion: snapshot.instance.redisVersion,
-      mode: snapshot.instance.mode,
-      role: snapshot.instance.role,
-      maxmemoryBytes: snapshot.instance.maxmemoryBytes,
-      maxmemoryPolicy: snapshot.instance.maxmemoryPolicy,
-      uptimeSeconds: snapshot.instance.uptimeSeconds,
-    },
+    instance: serializeInstance(snapshot.instance),
     memory: {
       usedMemoryBytes: snapshot.memory.usedMemoryBytes,
       usedMemoryRssBytes: snapshot.memory.usedMemoryRssBytes,

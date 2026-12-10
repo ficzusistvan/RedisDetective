@@ -8,7 +8,7 @@ body:
     attributes:
       label: redis-detective version
       description: Output of `redis-detective --version`.
-      placeholder: 0.7.2
+      placeholder: 0.7.3
     validations:
       required: true
   - type: input

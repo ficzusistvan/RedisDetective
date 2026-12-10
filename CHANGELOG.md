@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.3
+
+### Reports
+
+- **Valkey in the instance line.** `server_name:valkey` sets optional `serverName`, and
+  `valkey_version` is stored in `redisVersion` when that field is present. Text and markdown
+  say `Valkey 8.1.1 (cluster, master)`. When `redis_mode` is missing, `server_mode` supplies
+  the mode, so a Valkey cluster node gets the same one-node warning as Redis. Snapshot files
+  without `serverName` still load. Schema version stays 1.
+
 ## 0.7.2
 
 Launch polish for the public CLI.

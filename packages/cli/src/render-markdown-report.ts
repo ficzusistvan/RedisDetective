@@ -9,6 +9,7 @@ import {
   formatPercent,
 } from './format-bytes.js';
 import { deploymentWarnings } from './deployment-warning.js';
+import { instanceProductLabel } from './instance-product-label.js';
 import type { HealthCheckReport } from './health-check-report.js';
 import { omitExampleKeySentence } from './omit-example-keys.js';
 import { redactRedisUrl } from './redact-redis-url.js';
@@ -32,7 +33,7 @@ export function renderMarkdownReport(report: HealthCheckReport): string {
     '## Instance',
     '',
     `- **Target:** ${/^rediss?:\/\//i.test(report.target) ? redactRedisUrl(report.target) : report.target}`,
-    `- **Redis:** ${instance.redisVersion} (${instance.mode}, ${instance.role})`,
+    `- **${instanceProductLabel(instance)}:** ${instance.redisVersion} (${instance.mode}, ${instance.role})`,
     `- **Used memory:** ${formatBytes(memory.usedMemoryBytes)}`,
     `- **RSS:** ${formatBytes(memory.usedMemoryRssBytes)} (fragmentation ${memory.memFragmentationRatio.toFixed(2)})`,
   ];

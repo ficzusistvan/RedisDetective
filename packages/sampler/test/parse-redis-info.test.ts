@@ -103,6 +103,43 @@ describe('readInstanceIdentity', () => {
       maxmemoryPolicy: 'noeviction',
       uptimeSeconds: 86_400,
     });
+    expect(identity).not.toHaveProperty('serverName');
+  });
+
+  it('reads a Valkey standalone INFO as Valkey 8.1.1, not the compatibility Redis version', () => {
+    const identity = readInstanceIdentity(
+      parseRedisInfo(
+        [
+          'server_name:valkey',
+          'valkey_version:8.1.1',
+          'server_mode:standalone',
+          'redis_version:7.2.4',
+          'role:master',
+        ].join('\r\n'),
+      ),
+    );
+
+    expect(identity.mode).toBe('standalone');
+    expect(identity.redisVersion).toBe('8.1.1');
+    expect(identity.serverName).toBe('valkey');
+  });
+
+  it('reads cluster mode from server_mode when redis_mode is absent', () => {
+    const identity = readInstanceIdentity(
+      parseRedisInfo(
+        [
+          'server_name:valkey',
+          'valkey_version:8.1.1',
+          'server_mode:cluster',
+          'redis_version:7.2.4',
+          'role:master',
+        ].join('\r\n'),
+      ),
+    );
+
+    expect(identity.mode).toBe('cluster');
+    expect(identity.redisVersion).toBe('8.1.1');
+    expect(identity.serverName).toBe('valkey');
   });
 
   it('treats maxmemory:0 as no configured ceiling', () => {

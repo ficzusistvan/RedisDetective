@@ -6,6 +6,14 @@ export type RedisRole = 'master' | 'replica' | 'unknown';
 
 export interface RedisInstanceIdentity {
   readonly redisVersion: string;
+  /**
+   * Product family from `INFO server_name`.
+   *
+   * Set to `valkey` only when that field is `valkey`. Omitted for Redis, including snapshot files
+   * written before the field existed. `redisVersion` then holds `valkey_version` when that field
+   * was present.
+   */
+  readonly serverName?: 'redis' | 'valkey';
   readonly mode: RedisDeploymentMode;
   readonly role: RedisRole;
   /** `null` when `maxmemory` is 0/unset, i.e. no configured ceiling. */

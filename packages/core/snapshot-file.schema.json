@@ -56,6 +56,10 @@
       ],
       "properties": {
         "redisVersion": { "type": "string" },
+        "serverName": {
+          "type": "string",
+          "enum": ["redis", "valkey"]
+        },
         "mode": {
           "type": "string",
           "enum": ["standalone", "cluster", "sentinel", "unknown"]

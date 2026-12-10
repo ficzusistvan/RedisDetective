@@ -1,6 +1,7 @@
 import type { KeyPatternStats } from '@redis-detective/core';
 
 import { deploymentWarnings } from './deployment-warning.js';
+import { instanceProductLabel } from './instance-product-label.js';
 import type { HealthCheckReport } from './health-check-report.js';
 import { STRENGTH_LABEL } from './evidence-vocabulary.js';
 import {
@@ -64,7 +65,10 @@ function renderInstanceSection(report: HealthCheckReport): string {
   const { instance, memory } = report.snapshot;
   const rows: string[][] = [
     ['Target', report.target],
-    ['Redis', `${instance.redisVersion} (${instance.mode}, ${instance.role})`],
+    [
+      instanceProductLabel(instance),
+      `${instance.redisVersion} (${instance.mode}, ${instance.role})`,
+    ],
     ['Used memory', formatBytes(memory.usedMemoryBytes)],
     [
       'RSS',

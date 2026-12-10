@@ -41,6 +41,14 @@ migrations up to `SNAPSHOT_FILE_SCHEMA_VERSION`, then validates the body.
 | Integer version newer than this build | `StoredSnapshotError`: file was written by a newer redis-detective; names the version. |
 | Missing or non-integer `schemaVersion` | `StoredSnapshotError` naming the bad value and the version this build reads. |
 
+## Instance identity
+
+`snapshot.instance.serverName` is optional. Writers set it to `"valkey"` when
+`INFO` reported `server_name:valkey`, and leave the key out otherwise. When it is `"valkey"` and
+`valkey_version` was present, `redisVersion` stores that version; otherwise `redisVersion` stores
+`redis_version`. A file with no `serverName` is a Redis snapshot, including every file written
+before this field existed. Adding the field does not bump `schemaVersion`.
+
 ## JSON Schema
 
 `snapshot-file.schema.json` (draft 2020-12) describes the version-1 envelope. Parser tests and the

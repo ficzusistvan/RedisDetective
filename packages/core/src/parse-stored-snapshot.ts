@@ -4,6 +4,7 @@ import type {
   KeyPatternStats,
   RedisDataType,
   RedisDeploymentMode,
+  RedisInstanceIdentity,
   RedisKeyspaceFacts,
   RedisRole,
   RedisSnapshot,
@@ -36,6 +37,7 @@ const DEPLOYMENT_MODES: readonly RedisDeploymentMode[] = [
   'sentinel',
   'unknown',
 ];
+const SERVER_NAMES = ['redis', 'valkey'] as const;
 const ROLES: readonly RedisRole[] = ['master', 'replica', 'unknown'];
 const ESTIMATE_BASES: readonly EstimateBasis[] = ['sampled-extrapolation', 'exact'];
 
@@ -128,6 +130,27 @@ function parsePattern(value: unknown, path: string): KeyPatternStats {
   };
 }
 
+function parseInstance(value: unknown, path: string): RedisInstanceIdentity {
+  const instance = record(value, path);
+  const identity: RedisInstanceIdentity = {
+    redisVersion: text(instance['redisVersion'], `${path}.redisVersion`),
+    mode: oneOf<RedisDeploymentMode>(instance['mode'], `${path}.mode`, DEPLOYMENT_MODES),
+    role: oneOf<RedisRole>(instance['role'], `${path}.role`, ROLES),
+    maxmemoryBytes: nullableFiniteNumber(instance['maxmemoryBytes'], `${path}.maxmemoryBytes`),
+    maxmemoryPolicy: text(instance['maxmemoryPolicy'], `${path}.maxmemoryPolicy`),
+    uptimeSeconds: finiteNumber(instance['uptimeSeconds'], `${path}.uptimeSeconds`),
+  };
+
+  if (!Object.hasOwn(instance, 'serverName')) {
+    return identity;
+  }
+
+  return {
+    ...identity,
+    serverName: oneOf(instance['serverName'], `${path}.serverName`, SERVER_NAMES),
+  };
+}
+
 function parseKeyspace(value: unknown, path: string): RedisKeyspaceFacts {
   const raw = record(value, path);
 
@@ -167,7 +190,10 @@ function parseSampling(value: unknown, path: string): SamplingMetadata {
  * `location` appears in every message, because the useful response to a bad file is to go and look
  * at it.
  */
-function migrateToCurrent(file: Record<string, unknown>, location: string): Record<string, unknown> {
+function migrateToCurrent(
+  file: Record<string, unknown>,
+  location: string,
+): Record<string, unknown> {
   const version = file['schemaVersion'];
 
   if (typeof version !== 'number' || !Number.isInteger(version)) {
@@ -215,23 +241,12 @@ export function parseStoredSnapshot(contents: unknown, location: string): RedisS
 
   const path = `${location}.snapshot`;
   const raw = record(file['snapshot'], path);
-  const instance = record(raw['instance'], `${path}.instance`);
   const memory = record(raw['memory'], `${path}.memory`);
 
   return {
     snapshotId: text(raw['snapshotId'], `${path}.snapshotId`),
     capturedAt: timestamp(raw['capturedAt'], `${path}.capturedAt`),
-    instance: {
-      redisVersion: text(instance['redisVersion'], `${path}.instance.redisVersion`),
-      mode: oneOf<RedisDeploymentMode>(instance['mode'], `${path}.instance.mode`, DEPLOYMENT_MODES),
-      role: oneOf<RedisRole>(instance['role'], `${path}.instance.role`, ROLES),
-      maxmemoryBytes: nullableFiniteNumber(
-        instance['maxmemoryBytes'],
-        `${path}.instance.maxmemoryBytes`,
-      ),
-      maxmemoryPolicy: text(instance['maxmemoryPolicy'], `${path}.instance.maxmemoryPolicy`),
-      uptimeSeconds: finiteNumber(instance['uptimeSeconds'], `${path}.instance.uptimeSeconds`),
-    },
+    instance: parseInstance(raw['instance'], `${path}.instance`),
     memory: {
       usedMemoryBytes: nullableFiniteNumber(
         memory['usedMemoryBytes'],

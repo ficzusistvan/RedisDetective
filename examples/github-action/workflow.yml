@@ -44,7 +44,7 @@ jobs:
           REDIS_URL: redis://127.0.0.1:6379
         run: node examples/ttl-drift-demo/write-keys.mjs --mode good --url "$REDIS_URL"
 
-      # @v0 tracks the latest 0.x release. Pin @v0.7.2 to stay on this release.
+      # @v0 tracks the latest 0.x release. Pin @v0.7.3 to stay on this release.
       - name: Capture baseline
         uses: ficzusistvan/RedisDetective@v0
         with:

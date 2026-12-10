@@ -143,7 +143,7 @@ Exit 7 when a compared pattern crosses a threshold. `--warn-only` reports and st
 redis-detective --snapshots ./snaps --fail-on-ttl-drop 20 --fail-on-growth-percent 25
 ```
 
-The composite action in `action.yml` writes Markdown to the job summary and can update one sticky PR comment. Copy [examples/github-action/workflow.yml](examples/github-action/workflow.yml). `@v0` tracks the latest 0.x release. `@v0.7.2` stays on this release.
+The composite action in `action.yml` writes Markdown to the job summary and can update one sticky PR comment. Copy [examples/github-action/workflow.yml](examples/github-action/workflow.yml). `@v0` tracks the latest 0.x release. `@v0.7.3` stays on this release.
 
 ```yaml
 - uses: ficzusistvan/RedisDetective@v0

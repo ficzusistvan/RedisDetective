@@ -45,12 +45,9 @@ node examples/ttl-drift-demo/write-keys.mjs --mode good --url redis://127.0.0.1:
 
 ## Demo recording
 
-<!-- demo-gif: replace this block with a short terminal capture of run-demo.sh -->
-
-**GIF / recording placeholder.** A 20–30s capture of `./examples/ttl-drift-demo/run-demo.sh`
-belongs here: good seed → snapshot → buggy overwrite → diagnosis naming `session:*`.
-
-Record one later with [VHS](https://github.com/charmbracelet/vhs) or asciinema:
+Record a 20–30s capture of `./examples/ttl-drift-demo/run-demo.sh` with
+[VHS](https://github.com/charmbracelet/vhs) or asciinema: good seed, snapshot, buggy overwrite,
+diagnosis naming `session:*`.
 
 ```bash
 # VHS (install the vhs binary, then)

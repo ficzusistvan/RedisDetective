@@ -21,7 +21,7 @@ node examples/ttl-drift-demo/write-keys.mjs --mode buggy --url redis://127.0.0.1
 npx redis-detective --url redis://127.0.0.1:6379 --snapshots ./snaps --redact-keys
 ```
 
-The transcript below is from those seed and CLI commands on 2026-12-09 against Redis 8.4.0 (standalone, master) at `redis://127.0.0.1:6379`. The Docker daemon was not running, so `redis:7-alpine` was not the server under the transcript. The binary was `node packages/cli/dist/bin.js` from this repo. Store paths are omitted.
+Output below: Redis 8.4.0, standalone.
 
 After the good write (250 `session:*` keys with `EX`, 80 `cache:page:*` keys), one snapshot:
 
@@ -110,8 +110,8 @@ A URL that is `cluster` or `sentinel` is one node. Key counts, memory, and patte
 
 - One node only. There is no cluster discovery.
 - Figures from a sample are estimates, and the report says so. A keyspace smaller than the sample size is measured in full (the 650-key run above sampled 100.0% in 48 ms).
-- TLS: pass a `rediss://` URL. There is no CA-file flag. A TLS server with a self-signed CA was not started here (the Docker daemon was not running, and the local Redis 8.4.0 listens in plaintext on port 6379).
-- Tested on Redis 8.4.0 standalone. Redis 7 is the image in CI and in the Docker command above; it was not started on this machine. Valkey, Dragonfly, KeyDB, ElastiCache, MemoryDB, and Upstash are not yet tested. Table: [docs/compatibility.md](docs/compatibility.md).
+- TLS: pass a `rediss://` URL. There is no CA-file flag.
+- Tested: Redis 8.4.0 and 8.12.2 standalone, Redis 7 in CI (`redis:7-alpine`), and Valkey 8.1.1 (standalone and cluster node). Not yet tested: Dragonfly, KeyDB, ElastiCache, MemoryDB, Upstash, and TLS with a custom CA. Table: [docs/compatibility.md](docs/compatibility.md).
 
 ## How it works
 

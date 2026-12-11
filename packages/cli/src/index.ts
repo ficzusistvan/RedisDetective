@@ -136,7 +136,11 @@ export type { RunWatchRequest, WatchDeps, WatchSummary } from './run-watch.js';
 export { formatWatchTick } from './format-watch-tick.js';
 export type { WatchTick } from './format-watch-tick.js';
 
-export { DEFAULT_PUSH_MAX_AGE_MS, DEFAULT_PUSH_MAX_BYTES } from './push-defaults.js';
+export {
+  DEFAULT_PUSH_MAX_AGE_MS,
+  DEFAULT_PUSH_MAX_BYTES,
+  DEFAULT_PUSH_MAX_FILES_PER_BATCH,
+} from './push-defaults.js';
 export { estimateMultipartBodyBytes } from './estimate-upload-bytes.js';
 export { packSnapshotBatches } from './pack-snapshot-batches.js';
 export type { PackedSnapshotBatches } from './pack-snapshot-batches.js';

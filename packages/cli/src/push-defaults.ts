@@ -8,6 +8,15 @@
 export const DEFAULT_PUSH_MAX_BYTES = 4 * 1024 * 1024;
 
 /**
+ * Maximum snapshot files in one push request.
+ *
+ * Matches redis-detective-web's per-push file limit (`PUSH_MAX_FILES_PER_REQUEST`). A backlog of
+ * small snapshots can fit under the byte cap and still be rejected with HTTP 400 if it is sent
+ * as one request, and that batch would be retried forever.
+ */
+export const DEFAULT_PUSH_MAX_FILES_PER_BATCH = 500;
+
+/**
  * Snapshots older than this are not uploaded.
  *
  * redis-detective-web drops a stored snapshot whose `capturedAt` is more than 30 days behind

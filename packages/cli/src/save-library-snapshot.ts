@@ -33,6 +33,7 @@ export async function saveLibrarySnapshot(
         redactKeys: sampling.redactKeys,
       }),
     deps.connect,
+    sampling.timeoutMs ?? undefined,
   );
   const location = await createFileSnapshotStore(options.directory).save(snapshot);
   return { location, snapshot: serializeSnapshot(snapshot) };

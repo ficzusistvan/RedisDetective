@@ -39,5 +39,6 @@ export async function runLibraryHealthCheck(
         }),
       ),
     deps.connect,
+    sampling.timeoutMs ?? undefined,
   );
 }

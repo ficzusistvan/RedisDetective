@@ -31,7 +31,7 @@ import type { LibraryLlmOptions } from './library-llm-options.js';
 import type { LibrarySamplingOptions } from './library-sampling-options.js';
 import type { LoadedSnapshot } from './loaded-snapshot.js';
 import { loadLibrarySnapshots } from './load-library-snapshots.js';
-import { RedisConnectionError } from './redis-connection-error.js';
+import { RedisConnectionError, RedisReplyTimeoutError } from './redis-connection-error.js';
 import { runLibraryDiagnosis } from './run-library-diagnosis.js';
 import { runLibraryHealthCheck } from './run-library-health-check.js';
 import type { SaveSnapshotOptions, SavedSnapshot } from './save-snapshot-options.js';
@@ -44,6 +44,7 @@ export {
   GitHubRepositoryRefError,
   JSON_REPORT_SCHEMA_VERSION,
   RedisConnectionError,
+  RedisReplyTimeoutError,
   StoredSnapshotError,
 };
 

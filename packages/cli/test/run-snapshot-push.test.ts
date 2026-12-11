@@ -7,9 +7,11 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_PUSH_MAX_AGE_MS,
   DEFAULT_PUSH_MAX_BYTES,
+  DEFAULT_PUSH_MAX_FILES_PER_BATCH,
   createFilePushStateStore,
   createMemoryPushStateStore,
   estimateMultipartBodyBytes,
+  packSnapshotBatches,
   runSnapshotPush,
 } from '@redis-detective/cli';
 import type { FetchLike, PushCandidate, PushStateStore, PushTarget } from '@redis-detective/cli';
@@ -256,4 +258,79 @@ describe('runSnapshotPush', () => {
       await rm(directory, { recursive: true, force: true });
     }
   });
+
+  it('sends 501 small files as two accepted pushes and records every one', async () => {
+    const files = manySmall(DEFAULT_PUSH_MAX_FILES_PER_BATCH + 1);
+    const stateStore = createMemoryPushStateStore();
+    const recorded = recordingFetch([202, 202]);
+    const report = await push(files, { fetchImpl: recorded.fetchImpl, stateStore });
+
+    expect(report.ok).toBe(true);
+    expect(report.pushed).toBe(files.length);
+    expect(recorded.calls.map((call) => call.length)).toEqual([
+      DEFAULT_PUSH_MAX_FILES_PER_BATCH,
+      1,
+    ]);
+    expect((await stateStore.load()).targets[0]?.accepted).toHaveLength(files.length);
+  });
 });
+
+describe('packSnapshotBatches file cap', () => {
+  it('leaves 500 small files in one batch inside the byte cap', () => {
+    const packed = packSnapshotBatches(
+      uploads(DEFAULT_PUSH_MAX_FILES_PER_BATCH),
+      DEFAULT_PUSH_MAX_BYTES,
+    );
+
+    expect(packed.oversized).toEqual([]);
+    expect(packed.batches).toHaveLength(1);
+    expect(packed.batches[0]).toHaveLength(DEFAULT_PUSH_MAX_FILES_PER_BATCH);
+    expect(estimateMultipartBodyBytes(packed.batches[0] ?? [])).toBeLessThanOrEqual(
+      DEFAULT_PUSH_MAX_BYTES,
+    );
+  });
+
+  it('splits 501 small files into 500 and 1, both within the byte cap', () => {
+    const count = DEFAULT_PUSH_MAX_FILES_PER_BATCH + 1;
+    const packed = packSnapshotBatches(uploads(count), DEFAULT_PUSH_MAX_BYTES);
+
+    expect(packed.oversized).toEqual([]);
+    expect(packed.batches.map((batch) => batch.length)).toEqual([
+      DEFAULT_PUSH_MAX_FILES_PER_BATCH,
+      1,
+    ]);
+    expect(packed.batches[0]?.[0]?.name).toBe('id-0000.snapshot.json');
+    expect(packed.batches[1]?.[0]?.name).toBe(
+      `id-${String(DEFAULT_PUSH_MAX_FILES_PER_BATCH).padStart(4, '0')}.snapshot.json`,
+    );
+    for (const batch of packed.batches) {
+      expect(batch.length).toBeLessThanOrEqual(DEFAULT_PUSH_MAX_FILES_PER_BATCH);
+      expect(estimateMultipartBodyBytes(batch)).toBeLessThanOrEqual(DEFAULT_PUSH_MAX_BYTES);
+    }
+  });
+
+  it('splits 1001 small files into three batches of at most 500', () => {
+    const packed = packSnapshotBatches(uploads(1_001), DEFAULT_PUSH_MAX_BYTES);
+
+    expect(packed.oversized).toEqual([]);
+    expect(packed.batches.map((batch) => batch.length)).toEqual([
+      DEFAULT_PUSH_MAX_FILES_PER_BATCH,
+      DEFAULT_PUSH_MAX_FILES_PER_BATCH,
+      1,
+    ]);
+    for (const batch of packed.batches) {
+      expect(batch.length).toBeLessThanOrEqual(DEFAULT_PUSH_MAX_FILES_PER_BATCH);
+      expect(estimateMultipartBodyBytes(batch)).toBeLessThanOrEqual(DEFAULT_PUSH_MAX_BYTES);
+    }
+  });
+});
+
+function manySmall(count: number): PushCandidate[] {
+  return Array.from({ length: count }, (_, index) =>
+    candidate(`id-${String(index).padStart(4, '0')}`, '2026-11-01T00:00:00.000Z', 8),
+  );
+}
+
+function uploads(count: number): { name: string; contents: string }[] {
+  return manySmall(count).map((file) => ({ name: file.name, contents: file.contents }));
+}

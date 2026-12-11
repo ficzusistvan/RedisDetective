@@ -46,6 +46,7 @@ Options
       --write-json <file> Also write JSON to a file. Stdout still follows --format.
       --sample-size <n>   Keys to sample (default ${String(SAMPLER_DEFAULTS.maxSampledKeys)}, ceiling ${String(SAMPLER_HARD_LIMITS.maxSampledKeys)}).
       --timeout <ms>      Sampling budget in ms (default ${String(SAMPLER_DEFAULTS.maxDurationMs)}, ceiling ${String(SAMPLER_HARD_LIMITS.maxDurationMs)}).
+                          A Redis that stops replying ends the run after this timeout.
       --memory-samples <n>
                           MEMORY USAGE SAMPLES (default ${String(SAMPLER_DEFAULTS.memoryUsageSamples)}, ceiling ${String(SAMPLER_HARD_LIMITS.maxMemoryUsageSamples)}).
       --interval <dur>    Watch interval (45s, 15m, 2h, or seconds). Minimum ${String(MIN_WATCH_INTERVAL_MS / 1_000)}s, default ${String(DEFAULT_WATCH_INTERVAL_MS / 60_000)}m.
@@ -171,6 +172,7 @@ Options
       --sample-size <n>   Keys to sample. Clamped to a safe ceiling (default 1000).
       --timeout <ms>      Wall-clock budget for sampling, in milliseconds. Clamped to a safe
                           ceiling of ${String(SAMPLER_HARD_LIMITS.maxDurationMs)} (default 10000).
+                          A Redis that stops replying ends the run after this timeout.
       --memory-samples <n>
                           SAMPLES for MEMORY USAGE on nested values. Clamped to a safe ceiling
                           of ${String(SAMPLER_HARD_LIMITS.maxMemoryUsageSamples)} (default ${String(SAMPLER_DEFAULTS.memoryUsageSamples)}). Lower is cheaper per key but gives less precise

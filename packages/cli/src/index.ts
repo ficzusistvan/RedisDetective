@@ -28,7 +28,7 @@ export {
   formatPercent,
 } from './format-bytes.js';
 
-export { RedisConnectionError } from './redis-connection-error.js';
+export { RedisConnectionError, RedisReplyTimeoutError } from './redis-connection-error.js';
 export { createRedisClient } from './create-redis-client.js';
 export type { RedisConnection } from './create-redis-client.js';
 
@@ -76,6 +76,7 @@ export { collectSamplingWarnings } from './collect-sampling-warnings.js';
 
 export { serializeSnapshot } from '@redis-detective/core';
 export { captureSnapshot, samplerOptionsFromCli } from './capture-snapshot.js';
+export { resolveReplyTimeoutMs } from './resolve-reply-timeout.js';
 export type { CaptureSnapshotRequest } from './capture-snapshot.js';
 
 export { gradeFindingStrength, measuredFindingStrength } from '@redis-detective/core';

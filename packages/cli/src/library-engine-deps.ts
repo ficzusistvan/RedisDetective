@@ -12,7 +12,11 @@ import type { RedisConnection } from './create-redis-client.js';
  * options without reaching a provider.
  */
 export interface LibraryEngineDeps {
-  readonly connect?: (url: string, connectTimeoutMs: number) => Promise<RedisConnection>;
+  readonly connect?: (
+    url: string,
+    connectTimeoutMs: number,
+    replyTimeoutMs?: number,
+  ) => Promise<RedisConnection>;
   readonly now?: () => Date;
   readonly llmFetch?: LlmFetch;
   readonly githubFetch?: GitHubFetch;

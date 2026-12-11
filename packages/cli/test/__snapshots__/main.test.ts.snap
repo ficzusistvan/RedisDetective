@@ -37,6 +37,7 @@ Options
       --write-json <file> Also write JSON to a file. Stdout still follows --format.
       --sample-size <n>   Keys to sample (default 1000, ceiling 10000).
       --timeout <ms>      Sampling budget in ms (default 10000, ceiling 30000).
+                          A Redis that stops replying ends the run after this timeout.
       --memory-samples <n>
                           MEMORY USAGE SAMPLES (default 5, ceiling 10).
       --interval <dur>    Watch interval (45s, 15m, 2h, or seconds). Minimum 10s, default 15m.
@@ -165,6 +166,7 @@ Options
       --sample-size <n>   Keys to sample. Clamped to a safe ceiling (default 1000).
       --timeout <ms>      Wall-clock budget for sampling, in milliseconds. Clamped to a safe
                           ceiling of 30000 (default 10000).
+                          A Redis that stops replying ends the run after this timeout.
       --memory-samples <n>
                           SAMPLES for MEMORY USAGE on nested values. Clamped to a safe ceiling
                           of 10 (default 5). Lower is cheaper per key but gives less precise

@@ -66,7 +66,11 @@ export async function runLibraryDiagnosis(
   }
 
   const connect = deps.connect ?? createRedisClient;
-  const connection = await connect(url, DEFAULT_CONNECT_TIMEOUT_MS);
+  const connection = await connect(
+    url,
+    DEFAULT_CONNECT_TIMEOUT_MS,
+    sampling.timeoutMs ?? undefined,
+  );
   try {
     return toDiagnosisJson(await runDiagnosis({ ...request, client: connection.client }));
   } finally {

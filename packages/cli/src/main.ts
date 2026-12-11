@@ -34,7 +34,11 @@ import {
   WATCH_CLI_ALERTING_DEPRECATION,
 } from './cli-alerting-deprecation.js';
 import { DEFAULT_COMMIT_LOOKBACK_HOURS } from './commit-lookup-defaults.js';
-import { RedisConnectionError, createRedisClient } from './create-redis-client.js';
+import {
+  RedisConnectionError,
+  RedisReplyTimeoutError,
+  createRedisClient,
+} from './create-redis-client.js';
 import type { RedisConnection } from './create-redis-client.js';
 import { createGitHubCommitSource } from './create-github-commit-source.js';
 import type { ReadGhAuthToken } from './create-github-commit-source.js';
@@ -88,6 +92,11 @@ export interface MainStreams {
 export type ConnectToRedis = (
   redisUrl: string,
   connectTimeoutMs: number,
+  /**
+   * Sampling budget passed through to the real driver. Fakes ignore it. `undefined` leaves the
+   * sampler default. Clamped inside `createRedisClient` by `resolveSamplerOptions`.
+   */
+  replyTimeoutMs?: number,
 ) => Promise<RedisConnection>;
 
 /** Opens the snapshot directory. Overridden in tests with an in-memory store. */
@@ -297,7 +306,7 @@ async function runHealthCheckCommand(
 ): Promise<ExitCode> {
   const { streams } = context;
   const target = redactRedisUrl(redisUrl);
-  const connected = await openConnection(context, redisUrl, target);
+  const connected = await openConnection(context, redisUrl, target, options.timeoutMs);
   if (connected.ok === false) {
     return connected.exitCode;
   }
@@ -388,7 +397,7 @@ async function runWatchCommand(context: MainContext, options: CliOptions): Promi
   const openStore = context.openSnapshotStore ?? createFileSnapshotStore;
   const store = openStore(snapshotDirectory);
   const target = redactRedisUrl(options.redisUrl);
-  const connected = await openConnection(context, options.redisUrl, target);
+  const connected = await openConnection(context, options.redisUrl, target, options.timeoutMs);
   if (connected.ok === false) {
     return connected.exitCode;
   }
@@ -730,7 +739,7 @@ async function runDiagnosisCommand(
     return writeDiagnosis(context, options, request);
   }
 
-  const connected = await openConnection(context, redisUrl, target ?? redisUrl);
+  const connected = await openConnection(context, redisUrl, target ?? redisUrl, options.timeoutMs);
   if (connected.ok === false) {
     return connected.exitCode;
   }
@@ -886,14 +895,28 @@ async function openConnection(
   context: MainContext,
   redisUrl: string,
   target: string,
+  timeoutMs: number | null,
 ): Promise<OpenedConnection> {
   const connect = context.connect ?? createRedisClient;
 
   try {
-    return { ok: true, connection: await connect(redisUrl, DEFAULT_CONNECT_TIMEOUT_MS) };
+    // The third argument is the sampler budget. The real client starts it again on every
+    // command, so a watch tick is not charged for the idle time since the socket opened.
+    return {
+      ok: true,
+      connection: await connect(
+        redisUrl,
+        DEFAULT_CONNECT_TIMEOUT_MS,
+        timeoutMs === null ? undefined : timeoutMs,
+      ),
+    };
   } catch (error) {
     if (error instanceof NotImplementedError) {
       return { ok: false, exitCode: reportNotImplemented(context.streams, error) };
+    }
+    if (error instanceof RedisReplyTimeoutError) {
+      context.streams.writeError(`${error.message}\n`);
+      return { ok: false, exitCode: EXIT_CODES.connectionError };
     }
     if (error instanceof RedisConnectionError) {
       context.streams.writeError(`Could not connect to ${target}: ${error.message}\n`);
@@ -914,6 +937,10 @@ function reportCaughtError(
 ): ExitCode {
   if (error instanceof NotImplementedError) {
     return reportNotImplemented(streams, error);
+  }
+  if (error instanceof RedisReplyTimeoutError) {
+    streams.writeError(`${error.message}\n`);
+    return EXIT_CODES.connectionError;
   }
   if (error instanceof StoredSnapshotError) {
     streams.writeError(`${error.message}\n`);

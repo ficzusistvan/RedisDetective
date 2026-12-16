@@ -136,7 +136,7 @@ describe('watch alerts against the TTL-drift demo', { timeout: 120_000 }, () => 
       assert.equal(buggy.code, 0, buggy.err);
 
       await waitFor(
-        () => firingPosts(server.posts).length >= 3,
+        () => firingPosts(server.posts).length >= 3 && /alert firing/.test(stdout),
         25_000,
         'first firing on all channels',
       );
@@ -152,7 +152,7 @@ describe('watch alerts against the TTL-drift demo', { timeout: 120_000 }, () => 
       assert.match(stdout, /session:\*/);
 
       await waitFor(
-        () => (stdout.match(/keys sampled/g) ?? []).length >= 3,
+        () => (stdout.match(/keys sampled/g) ?? []).length >= 3 && /alert suppressed/.test(stdout),
         20_000,
         'cooldown tick',
       );
@@ -164,7 +164,7 @@ describe('watch alerts against the TTL-drift demo', { timeout: 120_000 }, () => 
       assert.equal(fixed.code, 0, fixed.err);
 
       await waitFor(
-        () => resolvedPosts(server.posts).length >= 3,
+        () => resolvedPosts(server.posts).length >= 3 && /alert resolved/.test(stdout),
         25_000,
         'resolve on all channels',
       );

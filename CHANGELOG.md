@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.7.4
+
+### Sampling
+
+- **A silent Redis no longer hangs the CLI.** `--timeout` is the reply budget for the TCP
+  connect, the handshake, and each later command (default 10s, ceiling 30s). If the server
+  accepts the connection and then sends nothing, the socket is closed, the error names the
+  redacted URL and the timeout, and the process exits 3. `watch` restarts that budget on every
+  sample. A Redis that keeps answering still finishes with a partial snapshot and the existing
+  deadline warning. The 5-second TCP connect timeout is unchanged.
+
+### Push
+
+- **Push batches hold at most 500 files**, matching redis-detective-web's per-request file
+  limit, and still stay within the 4 MiB byte cap. A backlog of small snapshots is sent as
+  several requests instead of one that the web app rejects with 400.
+
 ## 0.7.3
 
 ### Reports

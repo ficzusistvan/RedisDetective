@@ -194,6 +194,53 @@ const diagnosis = await diagnoseSnapshots({
 });
 ```
 
+## MCP Server
+
+`redis-detective mcp` is a local stdio [Model Context Protocol](https://modelcontextprotocol.io) server. It exposes the same read-only, bounded sampling, snapshot comparison, TTL-drift diagnosis, and CI-gate threshold checks as the CLI. One Redis URL is one node. Source-available under [FSL-1.1-Apache-2.0](LICENSE).
+
+Set `REDIS_URL` in the MCP client's `env` block rather than pasting a URL into chat. On a large instance, point the URL at a replica.
+
+Cursor (`.cursor/mcp.json`):
+
+```json
+{
+  "mcpServers": {
+    "redis-detective": {
+      "command": "npx",
+      "args": ["-y", "redis-detective", "mcp", "--snapshots", "./redis-detective-snapshots"],
+      "env": {
+        "REDIS_URL": "redis://127.0.0.1:6379"
+      }
+    }
+  }
+}
+```
+
+Claude Code:
+
+```bash
+claude mcp add redis-detective -e REDIS_URL=redis://127.0.0.1:6379 -- npx -y redis-detective mcp --snapshots ./redis-detective-snapshots
+```
+
+Claude Desktop (`claude_desktop_config.json`) uses the same `mcpServers` JSON as Cursor, with an absolute path for `--snapshots`.
+
+VS Code (`.vscode/mcp.json`):
+
+```json
+{
+  "servers": {
+    "redis-detective": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "redis-detective", "mcp", "--snapshots", "./redis-detective-snapshots"],
+      "env": {
+        "REDIS_URL": "redis://127.0.0.1:6379"
+      }
+    }
+  }
+}
+```
+
 ## Alerting, GitHub, push
 
 CLI Slack, webhook, and PagerDuty delivery from `watch` still works and is deprecated. Removal is planned for 0.8 / 1.0. Flags are in `--help-all`. [docs/alerts.md](docs/alerts.md).

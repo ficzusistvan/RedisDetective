@@ -28,6 +28,7 @@ Usage
   ${CLI_NAME} watch --url redis://localhost:6379 --snapshots ./snaps --interval 15m
   ${CLI_NAME} push --snapshots ./snaps --web-url https://app.example.com --instance <id> --token <token>
   ${CLI_NAME} watch --url redis://localhost:6379 --snapshots ./snaps --push --web-url https://app.example.com --instance <id> --token <token>
+  ${CLI_NAME} mcp --snapshots ./redis-detective-snapshots
 
 Commands
   (none)       Sample once. With --snapshots, diagnose growth against saved samples.
@@ -35,6 +36,8 @@ Commands
                Requires --url and --snapshots. Ctrl-C stops after the sample in flight.
                Does not look up commits. Sampling and watch --push are not deprecated.
   push         Upload *.snapshot.json files to redis-detective-web. No Redis connection.
+  mcp          Local stdio MCP server. stdout is JSON-RPC only. Optional --snapshots
+               (or REDIS_DETECTIVE_SNAPSHOTS_DIR) and --url (or REDIS_URL).
 
 Options
   -u, --url <url>         Redis URL. Defaults to $REDIS_URL. A password in the URL wins
@@ -116,6 +119,7 @@ Usage
   ${CLI_NAME} test-alert --alert-slack-webhook "$REDIS_DETECTIVE_SLACK_WEBHOOK"   # deprecated
   ${CLI_NAME} push --snapshots ./snaps --web-url https://app.example.com --instance <id> --token <token>
   ${CLI_NAME} watch --url redis://localhost:6379 --snapshots ./snaps --push --web-url https://app.example.com --instance <id> --token <token>
+  ${CLI_NAME} mcp --snapshots ./redis-detective-snapshots
 
 Commands
   (none)                  Sample once, and with --snapshots diagnose growth against the samples
@@ -153,6 +157,12 @@ Commands
                           per configured channel so a webhook can be verified without waiting
                           for a real breach. Same flags as watch for channels. Does not
                           sample Redis.
+  mcp                     Local stdio MCP server for the same read-only sample, snapshot,
+                          diagnosis, and CI-gate checks. stdout is reserved for JSON-RPC;
+                          diagnostics go to stderr. Optional --snapshots <dir> (falls back
+                          to REDIS_DETECTIVE_SNAPSHOTS_DIR, then ./redis-detective-snapshots)
+                          and --url (falls back to REDIS_URL). Prefer REDIS_URL in the MCP
+                          client environment rather than pasting a URL into chat.
 
 Options
   -u, --url <url>         Redis connection URL. Defaults to $REDIS_URL.

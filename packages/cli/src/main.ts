@@ -82,6 +82,8 @@ import type { WatchDeps } from './run-watch.js';
 import { createFileSnapshotStore } from './snapshot-store.js';
 import type { SnapshotStore } from './snapshot-store.js';
 import { DEFAULT_WATCH_INTERVAL_MS } from './watch-defaults.js';
+import { resolveMcpSnapshotsBase } from './mcp/resolve-mcp-snapshots-base.js';
+import { runMcpServer } from './mcp/run-mcp-server.js';
 
 export interface MainStreams {
   writeOut(text: string): void;
@@ -168,9 +170,50 @@ export interface MainContext {
   readonly fetch?: FetchLike;
   /** Injected so push state can be exercised without a file next to the snapshot directory. */
   readonly openPushStateStore?: (path: string) => PushStateStore;
+  /**
+   * Working directory used to resolve the MCP snapshots base when `--snapshots` is omitted.
+   * Production passes `process.cwd()` from `bin.ts`. Tests may omit it.
+   */
+  readonly cwd?: string;
 }
 
 const DEFAULT_CONNECT_TIMEOUT_MS = 5_000;
+
+function writeCliText(
+  command: CliOptions['command'],
+  streams: MainStreams,
+  text: string,
+): void {
+  if (command === 'mcp') {
+    streams.writeError(text);
+    return;
+  }
+  streams.writeOut(text);
+}
+
+async function runMcpCommand(context: MainContext, options: CliOptions): Promise<ExitCode> {
+  const snapshotsDir = resolveMcpSnapshotsBase({
+    snapshotDirectory: options.snapshotDirectory,
+    cwd: context.cwd ?? '.',
+  });
+  try {
+    await runMcpServer({
+      snapshotsDir,
+      defaultRedisUrl: options.redisUrl,
+      writeError: (text) => {
+        context.streams.writeError(text);
+      },
+      now: context.now,
+      ...(context.connect === undefined ? {} : { connect: context.connect }),
+      ...(context.stopSignal === undefined ? {} : { stopSignal: context.stopSignal }),
+    });
+    return EXIT_CODES.ok;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    context.streams.writeError(`${message}\n`);
+    return EXIT_CODES.unexpectedError;
+  }
+}
 
 function resolvedLlmClient(context: MainContext): LlmClient | null {
   if (context.llmClient !== undefined) {
@@ -200,17 +243,17 @@ export async function main(context: MainContext): Promise<ExitCode> {
   }
 
   if (options.helpAll) {
-    streams.writeOut(HELP_ALL_TEXT);
+    writeCliText(options.command, streams, HELP_ALL_TEXT);
     return EXIT_CODES.ok;
   }
 
   if (options.help) {
-    streams.writeOut(HELP_TEXT);
+    writeCliText(options.command, streams, HELP_TEXT);
     return EXIT_CODES.ok;
   }
 
   if (options.version) {
-    streams.writeOut(`${CLI_NAME} ${CLI_VERSION}\n`);
+    writeCliText(options.command, streams, `${CLI_NAME} ${CLI_VERSION}\n`);
     return EXIT_CODES.ok;
   }
 
@@ -228,6 +271,10 @@ export async function main(context: MainContext): Promise<ExitCode> {
   if (options.summary && options.outputFormat !== 'text') {
     streams.writeError('--summary applies to text output only.\n');
     return EXIT_CODES.usageError;
+  }
+
+  if (options.command === 'mcp') {
+    return runMcpCommand(context, options);
   }
 
   if (options.command === 'watch') {

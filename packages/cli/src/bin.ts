@@ -27,13 +27,15 @@ const argv = process.argv.slice(2);
 const stopping = new AbortController();
 
 /**
- * Only `watch` takes over the interrupt, and only once.
+ * Only `watch` and `mcp` take over the interrupt, and only once.
  *
  * A handler installed for every command would swallow the first Ctrl-C of a one-shot run, which
  * must keep dying instantly. `once` leaves the default behaviour in place for a second interrupt,
- * so an impatient user can still kill a watch session mid-sample.
+ * so an impatient user can still kill a watch session mid-sample. The MCP server uses the same
+ * abort so a host that sends SIGTERM can shut stdio down without leaving Redis sockets open.
  */
-if (commandFromArgv(argv).command === 'watch') {
+const command = commandFromArgv(argv).command;
+if (command === 'watch' || command === 'mcp') {
   process.once('SIGINT', () => stopping.abort());
   process.once('SIGTERM', () => stopping.abort());
 }
@@ -47,6 +49,7 @@ main({
   },
   now: () => new Date(),
   stopSignal: stopping.signal,
+  cwd: process.cwd(),
 })
   .then((exitCode) => {
     process.exitCode = exitCode;

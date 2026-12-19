@@ -4,9 +4,10 @@
  * Stages a publishable `redis-detective` package.
  *
  * Internal `@redis-detective/*` workspace packages stay private. This script bundles them into
- * `bin.js` (CLI) and `index.js` (programmatic API) so the npm tarball depends only on `redis`
- * (the client) and can be installed with `npx redis-detective` or `import from 'redis-detective'`
- * — no clone, no pnpm, no six-package version matrix.
+ * `bin.js` (CLI) and `index.js` (programmatic API) so the npm tarball depends on `redis` plus the
+ * MCP server SDK (`@modelcontextprotocol/server` and `zod`) and can be installed with
+ * `npx redis-detective` or `import from 'redis-detective'` — no clone, no pnpm, no six-package
+ * version matrix. The programmatic library entry must not import the MCP SDK.
  *
  * Requires `pnpm build` first: workspace `exports` point at `dist/`, which is what esbuild
  * follows. Library types are inlined from `dist/api.d.ts` so consumers do not see workspace
@@ -58,6 +59,14 @@ const redisVersion = cliPackage.dependencies?.redis;
 if (typeof redisVersion !== 'string' || redisVersion === '') {
   fail('packages/cli/package.json is missing a redis dependency.');
 }
+const mcpServerVersion = cliPackage.dependencies?.['@modelcontextprotocol/server'];
+if (typeof mcpServerVersion !== 'string' || mcpServerVersion === '') {
+  fail('packages/cli/package.json is missing an @modelcontextprotocol/server dependency.');
+}
+const zodVersion = cliPackage.dependencies?.zod;
+if (typeof zodVersion !== 'string' || zodVersion === '') {
+  fail('packages/cli/package.json is missing a zod dependency.');
+}
 
 const workspacePackages = [
   'core-types',
@@ -87,7 +96,7 @@ const sharedBundle = {
   platform: 'node',
   format: 'esm',
   target: 'node20',
-  external: ['redis'],
+  external: ['redis', '@modelcontextprotocol/server', '@modelcontextprotocol/server/*', 'zod', 'zod/*'],
   legalComments: 'none',
   sourcemap: false,
   logLevel: 'warning',
@@ -165,18 +174,24 @@ const publishedPackage = {
     'devops',
     'sre',
     'observability',
+    'mcp',
   ],
   publishConfig: {
     access: 'public',
   },
   dependencies: {
+    '@modelcontextprotocol/server': mcpServerVersion,
     redis: redisVersion,
+    zod: zodVersion,
   },
 };
 
-const depNames = Object.keys(publishedPackage.dependencies);
-if (depNames.length !== 1 || depNames[0] !== 'redis') {
-  fail(`Published package.json must depend only on redis, got: ${depNames.join(', ')}`);
+const depNames = Object.keys(publishedPackage.dependencies).sort();
+const expectedDeps = ['@modelcontextprotocol/server', 'redis', 'zod'];
+if (depNames.length !== expectedDeps.length || depNames.some((name, index) => name !== expectedDeps[index])) {
+  fail(
+    `Published package.json must depend only on ${expectedDeps.join(', ')}, got: ${depNames.join(', ')}`,
+  );
 }
 
 writeFileSync(join(outDir, 'package.json'), `${JSON.stringify(publishedPackage, null, 2)}\n`);
@@ -219,7 +234,7 @@ if (
 }
 
 process.stdout.write(
-  `Staged ${PUBLISHED_NAME}@${cliPackage.version} in packages/cli/publish (bin.js + index.js + redis@${redisVersion}).\n`,
+  `Staged ${PUBLISHED_NAME}@${cliPackage.version} in packages/cli/publish (bin.js + index.js + redis@${redisVersion} + @modelcontextprotocol/server@${mcpServerVersion} + zod@${zodVersion}).\n`,
 );
 
 function assertNoWorkspaceImports(bundle, label) {
@@ -243,6 +258,12 @@ function assertCliBundle(bundle) {
   if (!/from\s+['"]redis['"]/.test(bundle)) {
     fail('Staged bin.js does not import redis. The client must stay external.');
   }
+  if (!/from\s+['"]@modelcontextprotocol\/server/.test(bundle)) {
+    fail('Staged bin.js does not import @modelcontextprotocol/server. The MCP SDK must stay external.');
+  }
+  if (!/from\s+['"]zod/.test(bundle)) {
+    fail('Staged bin.js does not import zod. Zod must stay external.');
+  }
   assertNoWorkspaceImports(bundle, 'Staged bin.js');
 }
 
@@ -263,6 +284,13 @@ function assertLibraryBundle(bundle) {
     bundle.includes('.LLM_API_KEY')
   ) {
     fail('Staged index.js must not read LLM_API_KEY; LLM rewording is an explicit option.');
+  }
+  if (
+    bundle.includes('@modelcontextprotocol/server') ||
+    /\bfrom\s+['"]zod(?:\/v4)?['"]/.test(bundle) ||
+    /\bimport\s+['"]zod(?:\/v4)?['"]/.test(bundle)
+  ) {
+    fail('Staged index.js must not import @modelcontextprotocol/server or zod; MCP is CLI-only.');
   }
 }
 

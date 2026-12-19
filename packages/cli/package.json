@@ -41,11 +41,16 @@
     "prepublishOnly": "node -e \"throw new Error('Do not publish @redis-detective/cli. Run pnpm pack:cli and publish packages/cli/publish as redis-detective.')\""
   },
   "dependencies": {
+    "@modelcontextprotocol/server": "^2.6.0",
     "@redis-detective/alerts": "workspace:*",
+    "@redis-detective/core": "workspace:*",
     "@redis-detective/github-integration": "workspace:*",
     "@redis-detective/reasoner": "workspace:*",
     "@redis-detective/sampler": "workspace:*",
     "redis": "^6.2.1",
-    "@redis-detective/core": "workspace:*"
+    "zod": "^4.2.0"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "^2.6.0"
   }
 }

@@ -221,6 +221,11 @@ export {
   formatCiGateOutcomeValue,
 } from './format-ci-gate-finding.js';
 
+export { createMcpServer } from './mcp/create-mcp-server.js';
+export type { McpServerDeps } from './mcp/mcp-server-deps.js';
+export { resolveSnapshotsDir, SnapshotsPathError } from './mcp/resolve-snapshots-dir.js';
+export { scrubSecrets } from './mcp/scrub-secrets.js';
+
 export { main } from './main.js';
 export type {
   ConnectToRedis,

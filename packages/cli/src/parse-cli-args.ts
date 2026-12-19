@@ -19,7 +19,10 @@ import type { CliOutputFormat } from './output-format.js';
 import { MIN_WATCH_INTERVAL_MS } from './watch-defaults.js';
 
 export interface CliOptions {
-  /** `report` runs once; `watch` keeps sampling on an interval; `push` uploads snapshots. */
+  /**
+   * `report` runs once; `watch` keeps sampling on an interval; `push` uploads snapshots;
+   * `mcp` serves the same sampling and diagnosis tools over local stdio.
+   */
   readonly command: CliCommand;
   /** `null` when `--help` or `--version` was requested, or when no URL was supplied. */
   readonly redisUrl: string | null;
@@ -690,6 +693,13 @@ export function parseCliArgs(
     }
   }
 
+  if (command === 'mcp') {
+    assertMcpFlags(flags);
+    if (options.snapshotDirectory === null) {
+      options.snapshotDirectory = firstEnv(env, 'REDIS_DETECTIVE_SNAPSHOTS_DIR');
+    }
+  }
+
   if (options.redisUrl === null) {
     options.redisUrl = env['REDIS_URL'] ?? null;
   }
@@ -711,7 +721,7 @@ export function parseCliArgs(
     options.skipGh = skipGh === '1' || skipGh === 'true';
   }
 
-  if (options.repository === null && options.snapshotDirectory !== null) {
+  if (command !== 'mcp' && options.repository === null && options.snapshotDirectory !== null) {
     options.repository = repositoryFallbackFromEnv(env);
   }
 
@@ -780,6 +790,45 @@ function parseSeverityFlag(flag: string, raw: string): AlertSeverity {
     throw new CliUsageError(`${flag} expects info, warning, or critical, received "${raw}".`);
   }
   return raw;
+}
+
+const MCP_ALLOWED_FLAGS = new Set([
+  '-h',
+  '--help',
+  '--help-all',
+  '-V',
+  '--version',
+  '-u',
+  '--url',
+  '--snapshots',
+]);
+
+/**
+ * The MCP server owns stdout for JSON-RPC, so its flag surface is deliberately tiny.
+ * Sampling knobs belong on the tool arguments, not on the process command line.
+ */
+function assertMcpFlags(flags: readonly string[]): void {
+  const valueFlags = new Set(['-u', '--url', '--snapshots']);
+  for (let index = 0; index < flags.length; index += 1) {
+    const argument = flags[index];
+    if (argument === undefined) {
+      continue;
+    }
+    if (!argument.startsWith('-')) {
+      throw new CliUsageError(
+        `Unexpected argument "${argument}". redis-detective mcp accepts --snapshots and --url only.`,
+      );
+    }
+    const separator = argument.indexOf('=');
+    const flag =
+      argument.startsWith('--') && separator > -1 ? argument.slice(0, separator) : argument;
+    if (!MCP_ALLOWED_FLAGS.has(flag)) {
+      throw new CliUsageError(`Unknown option "${argument}". Run with --help for usage.`);
+    }
+    if (valueFlags.has(flag) && separator === -1) {
+      index += 1;
+    }
+  }
 }
 
 function firstEnv(env: Readonly<Record<string, string | undefined>>, name: string): string | null {

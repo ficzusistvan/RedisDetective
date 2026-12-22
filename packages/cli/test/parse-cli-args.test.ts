@@ -12,10 +12,12 @@ describe('parseCliArgs --skip-gh', () => {
   });
 });
 
-describe('parseCliArgs --redact-keys', () => {
-  it('defaults to off and is enabled by the flag', () => {
-    expect(parseCliArgs([], {}).redactKeys).toBe(false);
+describe('parseCliArgs redaction', () => {
+  it('defaults to on, stays on with --redact-keys, and turns off with --no-redact-keys', () => {
+    expect(parseCliArgs([], {}).redactKeys).toBe(true);
     expect(parseCliArgs(['--redact-keys'], {}).redactKeys).toBe(true);
+    expect(parseCliArgs(['--no-redact-keys'], {}).redactKeys).toBe(false);
+    expect(parseCliArgs(['--no-redact-keys', '--redact-keys'], {}).redactKeys).toBe(true);
   });
 });
 

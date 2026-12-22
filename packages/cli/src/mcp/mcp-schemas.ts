@@ -46,7 +46,7 @@ const databasesSchema = z
 const redactKeysSchema = z
   .boolean()
   .optional()
-  .describe('Replace example key names with a placeholder. Default true in MCP mode.');
+  .describe('Replace example key names with a placeholder. Default true.');
 
 const maxPatternsSchema = z
   .number()

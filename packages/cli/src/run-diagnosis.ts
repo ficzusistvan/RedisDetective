@@ -19,6 +19,7 @@ import type { GitHubCommitSource, GitHubRepositoryRef } from '@redis-detective/g
 import type { RedisCommandClient } from '@redis-detective/sampler';
 
 import { captureSnapshot } from './capture-snapshot.js';
+import { redactExampleKeys } from './redact-example-keys.js';
 import {
   DEFAULT_COMMIT_LOOKBACK_HOURS,
   DEFAULT_MAX_COMMIT_CANDIDATES,
@@ -126,7 +127,11 @@ export async function runDiagnosis(request: RunDiagnosisRequest): Promise<Diagno
   }
 
   const stored = await request.store.list();
-  const snapshots = stored.map((entry) => entry.snapshot);
+  // Redact the copies used for the report. Files already on disk are left as they were saved,
+  // so a later `--no-redact-keys` diagnosis can still read the original names.
+  const snapshots = stored.map((entry) =>
+    request.redactKeys ? redactExampleKeys(entry.snapshot) : entry.snapshot,
+  );
   const graph = buildEvidenceGraph({
     snapshots,
     builtAt: request.generatedAt,

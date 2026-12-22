@@ -3,7 +3,7 @@
  *
  * Omitted fields leave the sampler defaults (then clamped by `resolveSamplerOptions`). These are
  * the same flags as `--sample-size`, `--timeout`, `--memory-samples`, `--databases`, and
- * `--redact-keys`.
+ * `--no-redact-keys`.
  */
 export interface LibrarySamplingOptions {
   /** Keys to sample. Clamped to a safe ceiling. */
@@ -14,7 +14,10 @@ export interface LibrarySamplingOptions {
   readonly memorySamples?: number;
   /** Database indexes to sample. Defaults to `[0]`. */
   readonly databases?: readonly number[];
-  /** Replace example key names with a placeholder, for a report that will be shared. */
+  /**
+   * Replace example key names with a placeholder. Defaults to true, because key names often
+   * embed identifiers. Pass `false` to keep the sampled names.
+   */
   readonly redactKeys?: boolean;
 }
 
@@ -36,6 +39,6 @@ export function capturedSamplingFields(options: LibrarySamplingOptions): Capture
     timeoutMs: options.timeoutMs ?? null,
     memorySamples: options.memorySamples ?? null,
     databases: options.databases ?? null,
-    redactKeys: options.redactKeys === true,
+    redactKeys: options.redactKeys !== false,
   };
 }

@@ -91,7 +91,7 @@ describe('programmatic API (consumer import from redis-detective)', () => {
           timeoutMs: null,
           memorySamples: null,
           databases: null,
-          redactKeys: false,
+          redactKeys: true,
         });
         expect(report).toEqual(JSON.parse(renderJsonDiagnosis(engineReport)));
       } finally {
@@ -171,6 +171,9 @@ describe('programmatic API (test Redis)', () => {
     expect(report.schemaVersion).toBe(JSON_REPORT_SCHEMA_VERSION);
     expect(report.target).toBe('redis://redis.example.com:6379');
     expect(report.findings.map((finding) => finding.kind)).toContain('no-ttl-coverage');
+    expect(
+      report.snapshot.patterns.every((pattern) => pattern.exampleKeys[0] === '<redacted>'),
+    ).toBe(true);
     expect(`${JSON.stringify(report, null, 2)}\n`).toBe(
       renderJsonReport({
         generatedAt: report.generatedAt,
@@ -219,7 +222,7 @@ describe('programmatic API (test Redis)', () => {
       });
 
       const saved = await saveLibrarySnapshot(
-        { url: 'redis://localhost:6379', directory, redactKeys: true },
+        { url: 'redis://localhost:6379', directory },
         { connect: fakeConnection(client) },
       );
 

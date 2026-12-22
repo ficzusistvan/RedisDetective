@@ -84,7 +84,7 @@ async function runJsonDiagnosis(caseName: string): Promise<DiagnosisJson> {
   let err = '';
 
   const context: MainContext = {
-    argv: ['--snapshots', snapshotsDir, '--json', '--skip-gh'],
+    argv: ['--snapshots', snapshotsDir, '--json', '--skip-gh', '--no-redact-keys'],
     env: {},
     streams: {
       writeOut: (text) => {

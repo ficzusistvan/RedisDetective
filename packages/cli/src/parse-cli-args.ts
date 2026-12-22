@@ -43,6 +43,10 @@ export interface CliOptions {
    * evidence default (0.02). The same pair qualifies a step and a sustained rise.
    */
   readonly minGrowthRatio: number | null;
+  /**
+   * Replace example key names with a placeholder. True unless `--no-redact-keys`.
+   * `--redact-keys` is accepted and is the default.
+   */
   readonly redactKeys: boolean;
   /**
    * When true, personal GitHub credentials are `GITHUB_TOKEN` / `GH_TOKEN` only.
@@ -309,7 +313,7 @@ export function parseCliArgs(
     databases: null,
     minGrowthBytes: null,
     minGrowthRatio: null,
-    redactKeys: false,
+    redactKeys: true,
     skipGh: false,
     snapshotDirectory: null,
     repository: null,
@@ -532,6 +536,10 @@ export function parseCliArgs(
 
       case '--redact-keys':
         options.redactKeys = true;
+        break;
+
+      case '--no-redact-keys':
+        options.redactKeys = false;
         break;
 
       case '--skip-gh':

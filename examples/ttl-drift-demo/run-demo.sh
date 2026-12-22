@@ -55,14 +55,14 @@ echo "==> good write path (session:* with EX 3600)"
 node "$DEMO/write-keys.mjs" --mode good --url "$REDIS_URL"
 
 echo "==> baseline snapshot"
-run_cli --url "$REDIS_URL" --snapshots "$SNAPS" --redact-keys --sample-size 400 >/dev/null
+run_cli --url "$REDIS_URL" --snapshots "$SNAPS" --sample-size 400 >/dev/null
 
 echo "==> buggy write path (session:* SET without EX)"
 node "$DEMO/write-keys.mjs" --mode buggy --url "$REDIS_URL"
 
 echo "==> diagnose (Markdown + CI gate)"
 set +e
-run_cli --url "$REDIS_URL" --snapshots "$SNAPS" --redact-keys --sample-size 400 \
+run_cli --url "$REDIS_URL" --snapshots "$SNAPS" --sample-size 400 \
   --format markdown \
   --fail-on-ttl-drop 20 \
   --fail-on-new-untimed-patterns \

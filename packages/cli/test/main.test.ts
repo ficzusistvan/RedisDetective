@@ -137,8 +137,9 @@ describe('main', () => {
       expect((await run(['--help'])).out).toContain('never runs KEYS');
     });
 
-    it('documents --redact-keys', async () => {
-      expect((await run(['--help'])).out).toContain('--redact-keys');
+    it('documents --no-redact-keys', async () => {
+      expect((await run(['--help'])).out).toContain('--no-redact-keys');
+      expect((await run(['--help-all'])).out).toContain('--redact-keys');
     });
 
     it('documents --snapshots', async () => {
@@ -268,11 +269,19 @@ describe('main', () => {
       expect(memoryCalls.every((command) => command.endsWith('SAMPLES 2'))).toBe(true);
     });
 
-    it('redacts example keys on --redact-keys', async () => {
-      const result = await run(['--url', 'redis://localhost:6379', '--redact-keys']);
+    it('redacts example keys by default', async () => {
+      const result = await run(['--url', 'redis://localhost:6379']);
 
       expect(result.out).toContain('cart:items:*');
+      expect(result.out).toContain('<redacted>');
       expect(result.out).not.toMatch(/cart:items:\d/);
+    });
+
+    it('prints real example keys on --no-redact-keys', async () => {
+      const result = await run(['--url', 'redis://localhost:6379', '--no-redact-keys']);
+
+      expect(result.out).toContain('cart:items:*');
+      expect(result.out).toMatch(/cart:items:\d/);
     });
 
     it('reports the target without its credentials', async () => {
@@ -414,6 +423,19 @@ describe('main', () => {
 
       expect(result.exitCode).toBe(EXIT_CODES.usageError);
       expect(result.err).toContain('minGrowthRatio');
+    });
+
+    it('redacts stored example keys in diagnosis JSON by default', async () => {
+      const result = await run(['--snapshots', './snaps', '--json'], {
+        openSnapshotStore: () => createMemorySnapshotStore(leakingSnapshots()),
+      });
+      const report = JSON.parse(result.out) as {
+        snapshots: readonly { patterns: readonly { exampleKeys: readonly string[] }[] }[];
+      };
+
+      expect(result.exitCode).toBe(EXIT_CODES.ok);
+      expect(report.snapshots[0]?.patterns[0]?.exampleKeys).toEqual(['<redacted>']);
+      expect(result.out).not.toContain('session:aaa111');
     });
 
     it('writes diagnosis JSON on --json', async () => {

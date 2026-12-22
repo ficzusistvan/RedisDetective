@@ -72,7 +72,7 @@ describe('runHealthCheck', () => {
     expect(client.issuedCommands).toContain('MEMORY USAGE session:0 SAMPLES 10');
   });
 
-  it('leaves example key names alone by default', async () => {
+  it('leaves example key names alone when redaction is off', async () => {
     const client = new FakeRedisCommandClient({ databases: { 0: fakeKeys('user:', 100) } });
 
     const report = await runHealthCheck(request(client));

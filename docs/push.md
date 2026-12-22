@@ -32,6 +32,6 @@ redis-detective watch \
 
 `watch --push` uploads the snapshot that tick just took. A failed upload is printed and the watch keeps sampling. Run `push` afterwards to send any snapshot that was not accepted.
 
-`--web-url`, `--instance`, and `--token` also read `REDIS_DETECTIVE_WEB_URL`, `REDIS_DETECTIVE_INSTANCE`, and `REDIS_DETECTIVE_TOKEN`. Prefer `--redact-keys` before a push you intend to leave on a shared account.
+`--web-url`, `--instance`, and `--token` also read `REDIS_DETECTIVE_WEB_URL`, `REDIS_DETECTIVE_INSTANCE`, and `REDIS_DETECTIVE_TOKEN`. Uploaded snapshots redact example key names unless you pass `--no-redact-keys`.
 
 Sampling and `watch --push` are not part of the deprecated alerting removal.

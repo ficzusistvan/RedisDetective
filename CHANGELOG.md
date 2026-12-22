@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Reports
+
+- **Example key names are redacted by default.** Reports, saved snapshots, and pushes replace
+  sampled key names with `<redacted>`, because those names often embed user ids or email
+  addresses. Pass `--no-redact-keys` (or `redactKeys: false` in the library) to keep the real
+  names. `--redact-keys` is still accepted and is the default.
+
 ## 0.7.4
 
 ### Sampling

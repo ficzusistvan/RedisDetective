@@ -583,7 +583,7 @@ async function runPushCommand(context: MainContext, options: CliOptions): Promis
   try {
     const report = await runSnapshotPush({
       target: resolved.target,
-      candidates: pushCandidatesFromStore(await store.list()),
+      candidates: pushCandidatesFromStore(await store.list(), options.redactKeys),
       stateStore: openPushState(context, snapshotDirectory, options),
       maxBytes: options.pushMaxBytes ?? DEFAULT_PUSH_MAX_BYTES,
       maxAgeMs: options.pushMaxAgeMs ?? DEFAULT_PUSH_MAX_AGE_MS,
@@ -636,7 +636,7 @@ async function pushOneSnapshot(
 ): Promise<PushResult> {
   const report = await runSnapshotPush({
     target,
-    candidates: [pushCandidateFromSnapshot(sampled)],
+    candidates: [pushCandidateFromSnapshot(sampled, options.redactKeys)],
     stateStore,
     maxBytes: options.pushMaxBytes ?? DEFAULT_PUSH_MAX_BYTES,
     maxAgeMs: options.pushMaxAgeMs ?? DEFAULT_PUSH_MAX_AGE_MS,

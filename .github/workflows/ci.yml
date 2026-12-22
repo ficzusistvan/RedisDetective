@@ -75,10 +75,10 @@ jobs:
       - name: Seed the good write path
         run: node examples/ttl-drift-demo/write-keys.mjs --mode good --url redis://127.0.0.1:6379
       - name: First sample
-        run: node packages/cli/dist/bin.js --url redis://127.0.0.1:6379 --snapshots .redis-detective/smoke --redact-keys
+        run: node packages/cli/dist/bin.js --url redis://127.0.0.1:6379 --snapshots .redis-detective/smoke
       - name: Apply the buggy write path
         run: node examples/ttl-drift-demo/write-keys.mjs --mode buggy --url redis://127.0.0.1:6379
       - name: Second sample names session:*
         run: |
-          node packages/cli/dist/bin.js --url redis://127.0.0.1:6379 --snapshots .redis-detective/smoke --redact-keys > report.txt
+          node packages/cli/dist/bin.js --url redis://127.0.0.1:6379 --snapshots .redis-detective/smoke > report.txt
           grep -F 'session:*' report.txt

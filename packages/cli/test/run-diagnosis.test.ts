@@ -85,6 +85,17 @@ describe('runDiagnosis', () => {
     expect(saved?.patterns[0]?.exampleKeys).toEqual(['<redacted>']);
   });
 
+  it('redacts stored example keys in the report without rewriting the files', async () => {
+    const store = createMemorySnapshotStore(leakingSnapshots());
+    const before = (await store.list())[0]?.snapshot.patterns[0]?.exampleKeys;
+
+    const report = await runDiagnosis(request(store, { target: null, redactKeys: true }));
+
+    expect(before).toEqual(['session:aaa111', 'session:bbb222']);
+    expect(report.snapshots[0]?.patterns[0]?.exampleKeys).toEqual(['<redacted>']);
+    expect((await store.list())[0]?.snapshot.patterns[0]?.exampleKeys).toEqual(before);
+  });
+
   it('reports no-growth-detected for a flat series', async () => {
     const snapshots = [
       snapshotFixture({ snapshotId: 'a', capturedAt: '2026-08-25T10:00:00.000Z' }),

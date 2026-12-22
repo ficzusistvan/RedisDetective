@@ -38,6 +38,6 @@ body:
     id: output
     attributes:
       label: Output
-      description: Paste the output of the same command with `--redact-keys`.
+      description: Paste the report. Example key names are redacted by default; re-run without `--no-redact-keys` if that flag was used.
     validations:
       required: true

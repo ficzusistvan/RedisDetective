@@ -19,9 +19,9 @@ The seed script lives in this repository, so start by cloning it. Docker and Nod
 git clone https://github.com/ficzusistvan/RedisDetective && cd RedisDetective
 docker run --rm -d --name redis-detective-demo -p 6379:6379 redis:7-alpine
 node examples/ttl-drift-demo/write-keys.mjs --mode good --url redis://127.0.0.1:6379
-npx redis-detective --url redis://127.0.0.1:6379 --snapshots ./snaps --redact-keys
+npx redis-detective --url redis://127.0.0.1:6379 --snapshots ./snaps
 node examples/ttl-drift-demo/write-keys.mjs --mode buggy --url redis://127.0.0.1:6379
-npx redis-detective --url redis://127.0.0.1:6379 --snapshots ./snaps --redact-keys
+npx redis-detective --url redis://127.0.0.1:6379 --snapshots ./snaps
 ```
 
 Output below: Redis 8.4.0, standalone.
@@ -62,7 +62,7 @@ Next  Find what writes this pattern and compare it against a working version. A 
 
 ## Example output
 
-First lines of a health check on that same Redis 8.4.0 instance after the buggy write (`--redact-keys`). 650 keys, every key measured:
+First lines of a health check on that same Redis 8.4.0 instance after the buggy write. Example key names are redacted by default. 650 keys, every key measured:
 
 ```text
 Redis Memory Health Check
@@ -97,7 +97,7 @@ From the docs, not from a side-by-side run in those apps.
 
 ## Safety and impact
 
-Read-only and bounded; prefer a replica for large instances.
+Read-only and bounded; prefer a replica for large instances. Example key names are replaced with `<redacted>` by default, because those names often embed identifiers. Pass `--no-redact-keys` to print the sampled names.
 
 A default run (1,000 keys, one database) issues about 5 `INFO`, 1 `DBSIZE`, 2 `SELECT`, about 10 `SCAN`, and 1,000 each of `TYPE`, `PTTL`, and `MEMORY USAGE`. The driver may also send `HELLO` and `CLIENT SETINFO`. The tool never issues `KEYS`. Bounds: default 1,000 keys, ceiling 10,000; default deadline 10 seconds, ceiling 30 seconds. Counts and the reason for each command: [docs/impact.md](docs/impact.md). `scripts/measure-impact.mjs` prints p50/p99 of a PING loop with and without a run. This README does not state a latency number.
 
@@ -168,7 +168,6 @@ import { loadSnapshots, runDiagnosis, runHealthCheck, saveSnapshot } from 'redis
 
 const health = await runHealthCheck({
   url: 'redis://localhost:6379',
-  redactKeys: true,
 });
 
 await saveSnapshot({ url: 'redis://localhost:6379', directory: './snaps' });
@@ -176,7 +175,7 @@ const snapshots = await loadSnapshots('./snaps');
 const diagnosis = await runDiagnosis({ directory: './snaps' });
 ```
 
-`runHealthCheck` returns a `HealthCheckJson`; `runDiagnosis` returns a `DiagnosisJson`. Connection failures throw `RedisConnectionError`.
+`runHealthCheck` returns a `HealthCheckJson`; `runDiagnosis` returns a `DiagnosisJson`. Connection failures throw `RedisConnectionError`. Example key names are redacted unless you pass `redactKeys: false`.
 
 `@redis-detective/core` is the side-effect-free analysis for callers that already have snapshots. No Redis client and no filesystem.
 

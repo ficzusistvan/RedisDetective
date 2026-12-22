@@ -45,7 +45,7 @@ inputs:
     required: false
     default: ''
   redact-keys:
-    description: Replace example key names. Defaults to true for CI output.
+    description: Replace example key names. Defaults to true. Set false to print real names.
     required: false
     default: 'true'
   growth-percent:

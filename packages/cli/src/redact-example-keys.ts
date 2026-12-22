@@ -6,9 +6,9 @@ export const REDACTED_KEY = '<redacted>';
  * Replaces every example key with a placeholder.
  *
  * Example keys are real key names, and real key names routinely embed identifiers — user ids,
- * email addresses, tenant names, order references. That is fine on the operator's own terminal,
- * but a `--json` report gets written to a file and attached to a ticket, so `--redact-keys` exists
- * for anyone who needs to share the diagnosis without sharing the data.
+ * email addresses, tenant names, order references. Redaction is the default so a report, a
+ * snapshot file, or a push does not carry those identifiers unless the operator asks for them
+ * with `--no-redact-keys`.
  *
  * Applied to the snapshot *before* findings are derived, because finding text quotes example keys
  * too. Redacting the report afterwards would leave them in the prose.

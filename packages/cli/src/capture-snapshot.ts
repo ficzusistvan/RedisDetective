@@ -33,7 +33,7 @@ export function samplerOptionsFromCli(request: {
 }
 
 /**
- * Samples the instance once and optionally redacts example keys.
+ * Samples the instance once and redacts example keys unless the caller opted out.
  *
  * Shared by the health check and the diagnosis so the two paths cannot sample differently.
  * Redaction happens here, before either path derives findings, because finding text quotes

@@ -12,7 +12,7 @@ export interface RunHealthCheckRequest {
   readonly timeoutMs: number | null;
   readonly memorySamples: number | null;
   readonly databases: readonly number[] | null;
-  /** Replace example key names with a placeholder, for a report that will be shared. */
+  /** Replace example key names with a placeholder. Callers default this to true. */
   readonly redactKeys: boolean;
   /** ISO-8601 UTC, supplied by `bin.ts`, so the report is reproducible in tests. */
   readonly generatedAt: string;

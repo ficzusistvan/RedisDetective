@@ -56,7 +56,7 @@ Options
       --instance <id>     Instance id (or REDIS_DETECTIVE_INSTANCE).
       --token <token>     Push token (or REDIS_DETECTIVE_TOKEN).
       --databases <list>  Database indexes to sample (default 0).
-      --redact-keys       Replace example key names before printing.
+      --no-redact-keys    Print real example key names. Default is redacted.
       --snapshots <dir>   Save this sample and diagnose against previous samples.
       --min-growth-bytes <n>
                           Memory finding floor in bytes. Default 8 MiB. Also needs the ratio.
@@ -206,8 +206,9 @@ Options
       --instance <id>     Instance id on the web app (or REDIS_DETECTIVE_INSTANCE).
       --token <token>     Instance push token from the web app (or REDIS_DETECTIVE_TOKEN).
       --databases <list>  Comma-separated database indexes to sample (default 0).
-      --redact-keys       Replace example key names with a placeholder, for a report you intend
-                          to share. Key names often embed user ids or email addresses.
+      --no-redact-keys    Print real example key names. By default they are replaced with a
+                          placeholder, because key names often embed user ids or email
+                          addresses. \`--redact-keys\` is accepted and is the default.
       --snapshots <dir>   Save this sample and diagnose growth against previous samples in the
                           directory. With no --url, diagnose from stored snapshots only — no
                           Redis connection is opened.

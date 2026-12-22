@@ -181,6 +181,8 @@ function buildCliArgs(options) {
   ];
   if (options.redactKeys) {
     args.push('--redact-keys');
+  } else {
+    args.push('--no-redact-keys');
   }
   if (options.sampleSize !== null) {
     args.push('--sample-size', String(options.sampleSize));

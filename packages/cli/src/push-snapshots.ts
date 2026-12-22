@@ -2,6 +2,7 @@ import type { RedisSnapshot } from '@redis-detective/core';
 
 import { SNAPSHOT_FILE_SCHEMA_VERSION } from '@redis-detective/core';
 import { serializeSnapshot } from '@redis-detective/core';
+import { redactExampleKeys } from './redact-example-keys.js';
 import { snapshotFileName } from './snapshot-store.js';
 import type { SnapshotStore, StoredSnapshot } from './snapshot-store.js';
 
@@ -54,14 +55,20 @@ export async function uploadFilesFromSnapshotStore(
   return uploadFilesFromStore(await store.list());
 }
 
-export function pushCandidateFromSnapshot(snapshot: RedisSnapshot): PushCandidate {
-  const file = uploadFilesFromStore([{ location: snapshotFileName(snapshot), snapshot }])[0];
+export function pushCandidateFromSnapshot(
+  snapshot: RedisSnapshot,
+  redactKeys = true,
+): PushCandidate {
+  const uploaded = redactKeys ? redactExampleKeys(snapshot) : snapshot;
+  const file = uploadFilesFromStore([
+    { location: snapshotFileName(uploaded), snapshot: uploaded },
+  ])[0];
   if (file === undefined) {
     throw new Error('Expected one upload file for a snapshot.');
   }
   return {
-    snapshotId: snapshot.snapshotId,
-    capturedAt: snapshot.capturedAt,
+    snapshotId: uploaded.snapshotId,
+    capturedAt: uploaded.capturedAt,
     name: file.name,
     contents: file.contents,
   };
@@ -69,8 +76,9 @@ export function pushCandidateFromSnapshot(snapshot: RedisSnapshot): PushCandidat
 
 export function pushCandidatesFromStore(
   entries: readonly StoredSnapshot[],
+  redactKeys = true,
 ): readonly PushCandidate[] {
-  return entries.map((entry) => pushCandidateFromSnapshot(entry.snapshot));
+  return entries.map((entry) => pushCandidateFromSnapshot(entry.snapshot, redactKeys));
 }
 
 /**

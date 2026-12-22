@@ -1,6 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.8.0
+
+### MCP
+
+- **Local stdio MCP server.** `redis-detective mcp` samples Redis, saves snapshots, compares
+  them, and runs the same CI-gate thresholds as the CLI. stdout is JSON-RPC only. Prefer
+  `REDIS_URL` in the client environment rather than pasting a URL into chat.
 
 ### Reports
 

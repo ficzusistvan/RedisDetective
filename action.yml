@@ -1,7 +1,5 @@
 name: Redis Detective
-description: >
-  Sample a Redis instance, compare it to a baseline snapshot, write a Markdown
-  summary, and fail the job when memory growth or TTL-drift thresholds are crossed.
+description: Snapshot Redis in CI, compare to a baseline, and fail the job on memory growth or TTL drift by key pattern.
 author: Redis Detective
 branding:
   icon: search

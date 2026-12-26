@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.8.1
+
+### MCP
+
+- **Published npm package includes `mcpName`.** The official MCP Registry can verify
+  ownership of `redis-detective` against `server.json`. Registry metadata now
+  includes a display title, `npx` as the runtime hint, and the default snapshots
+  directory.
+
+### GitHub Action
+
+- **Shorter Marketplace description.** `action.yml` uses a single-line description
+  under GitHub's 125-character limit.
+
 ## 0.8.0
 
 ### MCP

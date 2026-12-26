@@ -132,6 +132,7 @@ if (typeof publishedLicense !== 'string' || publishedLicense === '') {
 
 const publishedPackage = {
   name: PUBLISHED_NAME,
+  mcpName: 'io.github.ficzusistvan/redis-detective',
   version: cliPackage.version,
   description:
     'Find out which key pattern made your Redis memory grow, and whether keys stopped expiring — from a read-only, bounded sample. No signup.',
